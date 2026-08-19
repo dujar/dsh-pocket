@@ -9,6 +9,8 @@
 
 import { createElement as h, useEffect, useState, useSyncExternalStore } from 'react';
 
+import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives';
+
 import { IconPhone16, installSettingsNavIcon } from './phone-icon.ts';
 import { installTabStyles } from './tab-css.ts';
 
@@ -31,6 +33,30 @@ const styles = {
   qr: { width: 220, height: 220, borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', margin: '8px 0' },
   warn: { color: 'var(--dsw-alias-state-warn-primary,#b45309)', fontSize: 12, lineHeight: 1.5 },
 };
+
+/** 复制按钮：点完给 1.6 秒的「已复制」回执——没有回执的复制等于没反馈。 */
+function CopyButton({ text, t }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return undefined;
+    const timer = setTimeout(() => setDone(false), 1600);
+    return () => clearTimeout(timer);
+  }, [done]);
+  return h('button', {
+    type: 'button',
+    className: 'dshp-btn dshp-btn-ghost dshp-btn-sm',
+    style: { flex: 'none' },
+    onClick: async () => { if (await writeClipboard(String(text))) setDone(true); },
+  }, done ? t('copied') : t('copy'));
+}
+
+/** 地址行：地址 + 复制。手机扫码是主路径，复制是「发到手机上」的那条路。 */
+function UrlRow({ url, t }) {
+  return h('div', { className: 'dshp-url-row' },
+    h('span', { className: 'dshp-url' }, url),
+    h(CopyButton, { text: url, t }),
+  );
+}
 
 function PocketSettingsTab({ rpcCall, t, locale }) {
   // 语言切换 → 快照 revision 变化 → 重渲染（t 本身是稳定引用，调用时读当前语言）
@@ -243,13 +269,27 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         : t('currentToLatest', { current: updateInfo.current, latest: updateInfo.latest })),
     ) : null,
 
+    // 访问密码：局域网与公网共用同一个，所以放在两个区块之前统一展示。
+    // 回归防线：v1.8 起局域网也要密码，而这里以前只在「公网已开启」时才渲染，
+    // 于是默认状态下手机被要求输一个界面上根本没出现过的密码。
+    status?.accessToken
+      ? h('div', { style: styles.block },
+        h('div', { className: 'dshp-pin-row' },
+          h('div', { style: { fontWeight: 600, fontSize: 13, flex: 'none' } }, t('pinLabel')),
+          h('span', { className: 'dshp-pin' }, String(status.accessToken).replace(/(\d{4})(\d{4})/, '$1 $2')),
+          h(CopyButton, { text: status.accessToken, t }),
+        ),
+        h('div', { style: { ...styles.muted, marginTop: 6 } }, t('pinScope')),
+      )
+      : null,
+
     // 局域网
     h('div', { style: styles.block },
       h('div', { style: { fontWeight: 600, fontSize: 13 } }, t('lanTitle')),
       lanUrl
         ? h('div', null,
           h('img', { src: status.lanQr, alt: 'LAN QR', style: styles.qr }),
-          h('div', { style: styles.code }, lanUrl),
+          h(UrlRow, { url: lanUrl, t }),
           h('div', { style: styles.muted }, t('lanHint')),
         )
         : h('div', { style: styles.muted }, t('proxyStarting')),
@@ -261,12 +301,8 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       tunnelUrl
         ? h('div', null,
           h('img', { src: status.tunnelQr, alt: 'Tunnel QR', style: styles.qr }),
-          h('div', { style: styles.code }, tunnelUrl),
+          h(UrlRow, { url: tunnelUrl, t }),
           h('div', { style: styles.muted }, t('tunnelAnywhere')),
-          status.accessToken
-            ? h('div', { style: { marginTop: 6, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', lineHeight: 1.5 } },
-              t('pin', { pin: status.accessToken }))
-            : null,
           h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost', style: { marginTop: 12 }, onClick: stopTunnel }, t('stopTunnel')),
         )
         // 未开启：先说清楚点下去会发生什么（首次要下 20-50MB，等 1-2 分钟很正常），

@@ -38,6 +38,7 @@ __export(index_exports, {
 });
 module.exports = __toCommonJS(index_exports);
 var import_react3 = require("react");
+var import_dsh_client_ui_primitives4 = require("@deepseek-ai/dsh-client-ui-primitives");
 
 // client/phone-icon.ts
 var import_react = require("react");
@@ -132,6 +133,39 @@ var TAB_CSS = `
 }
 .dshp-btn-ghost:hover:not(:disabled) {
   background: var(--dsw-alias-interactive-bg-hover-solid, var(--dsw-alias-interactive-bg-hover, #f3f4f6));
+}
+
+/* \u8BBF\u95EE\u5BC6\u7801\u884C\uFF1A\u6574\u9875\u6700\u5173\u952E\u7684\u4E00\u6761\u4FE1\u606F\uFF08\u624B\u673A\u4E0A\u5FC5\u987B\u8F93\u5B83\uFF09\uFF0C\u6240\u4EE5\u7ED9\u5B83\u4E00\u5757\u72EC\u7ACB\u5E95\u8272\uFF0C
+   \u800C\u4E0D\u662F\u6DF7\u5728\u7070\u8272\u5C0F\u5B57\u91CC\u3002\u6570\u5B57\u7528\u7B49\u5BBD + \u5B57\u8DDD\uFF0C\u7167\u7740\u5FF5\u3001\u7167\u7740\u6572\u90FD\u4E0D\u4F1A\u4E32\u884C\u3002 */
+.dshp-pin-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-module-platform, #f3f4f6);
+}
+.dshp-pin {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary, inherit);
+  user-select: all; /* \u53CC\u51FB\u5373\u53EF\u6574\u6BB5\u9009\u4E2D\uFF0C\u65B9\u4FBF\u624B\u8F93\u4E4B\u5916\u7684\u573A\u666F */
+}
+
+/* URL \u884C\uFF1A\u5730\u5740\u5360\u6EE1\u5269\u4F59\u5BBD\u5EA6\uFF0C\u590D\u5236\u6309\u94AE\u9489\u5728\u53F3\u4FA7\u4E0D\u968F\u957F\u5EA6\u8DF3\u52A8 */
+.dshp-url-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
+.dshp-url {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  word-break: break-all;
+  flex: 1;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary, inherit);
 }
 
 /* \u8FDB\u884C\u4E2D\u7684\u6309\u94AE\u91CC\u653E\u4E00\u679A 12px \u8F6C\u5708\uFF1A\u6587\u6848\u6362\u6210\u300C\u5F00\u542F\u4E2D\u2026\u300D\u8FD8\u4E0D\u591F\uFF0C
@@ -1445,13 +1479,16 @@ var zh2 = {
   updatedManualDetail: "\u2705 \u5DF2\u66F4\u65B0\uFF0C\u91CD\u542F dsh web \u751F\u6548",
   updateFailed: "\u274C \u5931\u8D25\uFF1A{message}\uFF08\u624B\u52A8\u66F4\u65B0\uFF1Adsh plugin --profile web update dsh-pocket --latest -w\uFF09",
   currentToLatest: "\u5F53\u524D v{current} \u2192 \u6700\u65B0 v{latest}",
+  pinLabel: "\u{1F510} \u8BBF\u95EE\u5BC6\u7801",
+  pinScope: "\u624B\u673A\u6253\u5F00\u94FE\u63A5\u65F6\u8981\u8F93\u5B83\uFF08\u5C40\u57DF\u7F51\u3001\u516C\u7F51\u90FD\u8981\uFF09\uFF1B\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u4F1A\u81EA\u52A8\u6362\u65B0",
+  copy: "\u590D\u5236",
+  copied: "\u5DF2\u590D\u5236",
   lanTitle: "\u{1F4F6} \u5C40\u57DF\u7F51\uFF08\u540C\u4E00 WiFi\uFF09",
-  lanHint: "\u624B\u673A\u8FDE\u63A5\u540C\u4E00 WiFi \u540E\u626B\u7801\u5373\u53EF\u6253\u5F00\uFF08\u9700\u8F93\u5165\u8BBF\u95EE\u5BC6\u7801\uFF09",
+  lanHint: "\u624B\u673A\u8FDE\u540C\u4E00 WiFi \u540E\u626B\u7801\u6253\u5F00\uFF0C\u6309\u63D0\u793A\u8F93\u5165\u4E0A\u9762\u7684\u8BBF\u95EE\u5BC6\u7801",
   proxyStarting: "\u4EE3\u7406\u672A\u5C31\u7EEA\u2026",
   publicTitle: "\u{1F310} \u516C\u7F51\uFF08\u4EBA\u5728\u5916\u9762\uFF09",
   publicIntro: "\u751F\u6210\u516C\u7F51\u94FE\u63A5\uFF0C\u4EBA\u5728\u5916\u9762\u4E5F\u80FD\u8BBF\u95EE\uFF1B\u9996\u6B21\u5F00\u542F\u9700\u4E0B\u8F7D cloudflared\uFF08\u7EA6 20-50MB\uFF09",
   tunnelAnywhere: "\u4EFB\u4F55\u7F51\u7EDC\u626B\u7801\u5373\u7528\uFF08URL \u6BCF\u6B21\u91CD\u542F\u81EA\u52A8\u6362\u65B0\uFF09",
-  pin: "\u{1F510} \u8BBF\u95EE\u5BC6\u7801\uFF1A{pin}\uFF08\u5C40\u57DF\u7F51\u4E0E\u516C\u7F51\u5747\u9700\u8F93\u5165\uFF1B\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u53D8\u65B0\uFF09",
   stopTunnel: "\u5173\u95ED\u516C\u7F51\u8BBF\u95EE",
   startTunnel: "\u5F00\u542F\u516C\u7F51\u8BBF\u95EE",
   starting: "\u5F00\u542F\u4E2D\u2026",
@@ -1486,13 +1523,16 @@ var en2 = {
   updatedManualDetail: "\u2705 Updated \u2014 restart dsh web to apply",
   updateFailed: "\u274C Failed: {message} (manual: dsh plugin --profile web update dsh-pocket --latest -w)",
   currentToLatest: "Current v{current} \u2192 Latest v{latest}",
+  pinLabel: "\u{1F510} Access PIN",
+  pinScope: "Entered on the phone when it opens the link \u2014 LAN and public alike; rotates each time you start the tunnel",
+  copy: "Copy",
+  copied: "Copied",
   lanTitle: "\u{1F4F6} LAN (same Wi-Fi)",
-  lanHint: "Scan with a phone on the same Wi-Fi (PIN required)",
+  lanHint: "Scan from a phone on the same Wi-Fi, then enter the PIN above",
   proxyStarting: "Proxy starting\u2026",
   publicTitle: "\u{1F310} Anywhere (public)",
   publicIntro: "Creates a public link you can use from any network; the first run downloads cloudflared (~20-50MB)",
   tunnelAnywhere: "Works from any network (URL rotates each restart)",
-  pin: "\u{1F510} PIN: {pin} \u2014 required on LAN & public, rotates each tunnel start",
   stopTunnel: "Turn off",
   startTunnel: "Enable public access",
   starting: "Starting\u2026",
@@ -1516,6 +1556,30 @@ var styles = {
   qr: { width: 220, height: 220, borderRadius: 10, border: "1px solid var(--dsw-alias-border-l2,#e5e7eb)", margin: "8px 0" },
   warn: { color: "var(--dsw-alias-state-warn-primary,#b45309)", fontSize: 12, lineHeight: 1.5 }
 };
+function CopyButton({ text, t }) {
+  const [done, setDone] = (0, import_react3.useState)(false);
+  (0, import_react3.useEffect)(() => {
+    if (!done) return void 0;
+    const timer = setTimeout(() => setDone(false), 1600);
+    return () => clearTimeout(timer);
+  }, [done]);
+  return (0, import_react3.createElement)("button", {
+    type: "button",
+    className: "dshp-btn dshp-btn-ghost dshp-btn-sm",
+    style: { flex: "none" },
+    onClick: async () => {
+      if (await (0, import_dsh_client_ui_primitives4.writeClipboard)(String(text))) setDone(true);
+    }
+  }, done ? t("copied") : t("copy"));
+}
+function UrlRow({ url, t }) {
+  return (0, import_react3.createElement)(
+    "div",
+    { className: "dshp-url-row" },
+    (0, import_react3.createElement)("span", { className: "dshp-url" }, url),
+    (0, import_react3.createElement)(CopyButton, { text: url, t })
+  );
+}
 function PocketSettingsTab({ rpcCall, t, locale }) {
   (0, import_react3.useSyncExternalStore)(
     locale.subscribe.bind(locale),
@@ -1726,6 +1790,21 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         updateInfo.updating ? t("updatingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.restarting ? t("restartingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedAutoDetail") : t("updatedManualDetail") : updateInfo.result === "fail" ? t("updateFailed", { message: updateInfo.output || "?" }) : t("currentToLatest", { current: updateInfo.current, latest: updateInfo.latest })
       )
     ) : null,
+    // 访问密码：局域网与公网共用同一个，所以放在两个区块之前统一展示。
+    // 回归防线：v1.8 起局域网也要密码，而这里以前只在「公网已开启」时才渲染，
+    // 于是默认状态下手机被要求输一个界面上根本没出现过的密码。
+    status?.accessToken ? (0, import_react3.createElement)(
+      "div",
+      { style: styles.block },
+      (0, import_react3.createElement)(
+        "div",
+        { className: "dshp-pin-row" },
+        (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13, flex: "none" } }, t("pinLabel")),
+        (0, import_react3.createElement)("span", { className: "dshp-pin" }, String(status.accessToken).replace(/(\d{4})(\d{4})/, "$1 $2")),
+        (0, import_react3.createElement)(CopyButton, { text: status.accessToken, t })
+      ),
+      (0, import_react3.createElement)("div", { style: { ...styles.muted, marginTop: 6 } }, t("pinScope"))
+    ) : null,
     // 局域网
     (0, import_react3.createElement)(
       "div",
@@ -1735,7 +1814,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         "div",
         null,
         (0, import_react3.createElement)("img", { src: status.lanQr, alt: "LAN QR", style: styles.qr }),
-        (0, import_react3.createElement)("div", { style: styles.code }, lanUrl),
+        (0, import_react3.createElement)(UrlRow, { url: lanUrl, t }),
         (0, import_react3.createElement)("div", { style: styles.muted }, t("lanHint"))
       ) : (0, import_react3.createElement)("div", { style: styles.muted }, t("proxyStarting"))
     ),
@@ -1748,13 +1827,8 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         "div",
         null,
         (0, import_react3.createElement)("img", { src: status.tunnelQr, alt: "Tunnel QR", style: styles.qr }),
-        (0, import_react3.createElement)("div", { style: styles.code }, tunnelUrl),
+        (0, import_react3.createElement)(UrlRow, { url: tunnelUrl, t }),
         (0, import_react3.createElement)("div", { style: styles.muted }, t("tunnelAnywhere")),
-        status.accessToken ? (0, import_react3.createElement)(
-          "div",
-          { style: { marginTop: 6, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", lineHeight: 1.5 } },
-          t("pin", { pin: status.accessToken })
-        ) : null,
         (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost", style: { marginTop: 12 }, onClick: stopTunnel }, t("stopTunnel"))
       ) : (0, import_react3.createElement)(
         "div",

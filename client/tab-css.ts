@@ -56,6 +56,39 @@ export const TAB_CSS = `
   background: var(--dsw-alias-interactive-bg-hover-solid, var(--dsw-alias-interactive-bg-hover, #f3f4f6));
 }
 
+/* 访问密码行：整页最关键的一条信息（手机上必须输它），所以给它一块独立底色，
+   而不是混在灰色小字里。数字用等宽 + 字距，照着念、照着敲都不会串行。 */
+.dshp-pin-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-module-platform, #f3f4f6);
+}
+.dshp-pin {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary, inherit);
+  user-select: all; /* 双击即可整段选中，方便手输之外的场景 */
+}
+
+/* URL 行：地址占满剩余宽度，复制按钮钉在右侧不随长度跳动 */
+.dshp-url-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
+.dshp-url {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  word-break: break-all;
+  flex: 1;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary, inherit);
+}
+
 /* 进行中的按钮里放一枚 12px 转圈：文案换成「开启中…」还不够，
    等待期最长 1-2 分钟（首次要下 cloudflared），需要一个一直在动的信号。 */
 .dshp-spinner {
