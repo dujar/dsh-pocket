@@ -56,8 +56,11 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   }, []);
   const elapsed = (startedAt) => (startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0);
 
+  // 每次调用都带上**当前生效语言**：Host 侧拼好的文案（重启失败提示等）要和页面同语言。
+  // DSH 里显式选过语言时 Host 直接读那份持久化偏好；没选过时（DSH 跟浏览器走）
+  // 这里报上来的就是浏览器推导出的结果 —— 两种情况都对得上（见 lib/locale.mjs）。
   const call = async (endpoint, payload) => {
-    const res = await rpcCall(endpoint, payload);
+    const res = await rpcCall(endpoint, { ...payload, locale: locale.getSnapshot().active });
     if (!res?.ok) throw new Error(res?.error?.message ?? 'RPC failed');
     return res.value;
   };

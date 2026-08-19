@@ -1404,7 +1404,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   }, []);
   const elapsed = (startedAt) => startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1e3)) : 0;
   const call = async (endpoint, payload) => {
-    const res = await rpcCall(endpoint, payload);
+    const res = await rpcCall(endpoint, { ...payload, locale: locale.getSnapshot().active });
     if (!res?.ok) throw new Error(res?.error?.message ?? "RPC failed");
     return res.value;
   };

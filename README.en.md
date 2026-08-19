@@ -44,7 +44,7 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 | 📶 LAN QR access | Works out of the box: Settings → Phone access — scan the LAN QR on the same Wi-Fi |
 | 🌐 Public QR (from anywhere) | Click "Enable anywhere" → cloudflared tunnel → scan the public QR over 4G / any network |
 | 🔐 Access PIN | **LAN and public** both require an **8-digit PIN** (local browser exempt; rotated on every tunnel start — old links die instantly) |
-| 🌍 i18n | Settings tab follows DSH's global locale (中文 / English) |
+| 🌍 i18n | Everything follows DSH's global language selection (Settings → Language, 中文 / English) — including the PIN page on the phone; with no explicit selection, it follows the device's browser language |
 | 🛡️ Verified downloads | cloudflared binaries are byte-checked against GitHub's official SHA-256; mirrors are just transports |
 | ⚡ Real-time sync | Streaming output passes through WebSocket untouched — what the computer renders, the phone renders live; fully interactive both ways |
 | 📱 Mobile-adaptive layout | Narrow screens get a drawer layout automatically (ported from dsh-web-mobile, MIT): sidebar drawer, full-width conversation, safe-area insets, touch optimizations |

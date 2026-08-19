@@ -620,3 +620,66 @@ test('隧道恢复：tunnel.pid 指向的进程还活着（且不是 cloudflared
   await service.dispose();
   await fsp.rm(home, { recursive: true, force: true });
 });
+
+test('语言解析：DSH 显式选择 > 客户端当前语言 > Accept-Language > zh', async () => {
+  const { resolveLocale, localeFromAcceptLanguage, translator } = await import('../lib/locale.mjs');
+
+  assert.equal(resolveLocale({}), 'zh', '什么都没有 → 兜底 zh（与 DSH FALLBACK_LOCALE 一致）');
+  assert.equal(resolveLocale({ acceptLanguage: 'en-US,en;q=0.9' }), 'en', '只有浏览器语言 → 跟浏览器');
+  assert.equal(resolveLocale({ hint: 'en' }), 'en', '客户端报上来的生效语言');
+  assert.equal(
+    resolveLocale({ preference: 'zh', hint: 'en', acceptLanguage: 'en-US' }), 'zh',
+    'DSH 里显式选过 → 压过浏览器与客户端提示',
+  );
+  assert.equal(
+    resolveLocale({ preference: null, hint: null, acceptLanguage: 'de-DE,de;q=0.9,en;q=0.4' }), 'en',
+    '不支持的语言跳过，按 q 值取第一个支持的',
+  );
+  assert.equal(localeFromAcceptLanguage('fr-FR,fr;q=0.9'), null, '全不支持 → null（交给兜底）');
+  assert.equal(localeFromAcceptLanguage('en;q=0'), null, 'q=0 表示不接受');
+  assert.equal(resolveLocale({ preference: 'de' }), 'zh', '偏好里是不支持的语言 → 兜底');
+
+  const t = translator('en');
+  assert.equal(t.locale, 'en');
+  assert.equal(t('loginLocked', { seconds: 30 }), 'Too many attempts — wait 30s and retry', '模板变量替换');
+  assert.equal(t('nope-key'), 'nope-key', '缺键返回 key 本身（缺文案要看得见）');
+});
+
+test('RPC 文案跟随语言：payload.locale 与 DSH 显式偏好', async () => {
+  const internals = stubInternals();
+  const service = createPocketService({ dshPort: 3080, port: 3081, internals });
+  const conn = fakeCtxConnection();
+  let preference = null;
+  installPocketRpc({ connection: conn }, {
+    service,
+    log: { error() {}, warn() {} },
+    restart: () => ({ helperPid: null, error: 'boom' }),
+    getLocale: () => preference,
+  });
+
+  const zh = await conn.handler(POCKET_ENDPOINTS.restart, {});
+  assert.match(zh.error.message, /重启失败：boom/, '默认 zh');
+
+  const en = await conn.handler(POCKET_ENDPOINTS.restart, { locale: 'en' });
+  assert.equal(en.error.message, 'Restart failed: boom', '客户端当前语言是 en → 英文文案');
+
+  // DSH 里显式选了中文 → 即便客户端报 en 也按显式选择走
+  preference = 'zh';
+  const forced = await conn.handler(POCKET_ENDPOINTS.restart, { locale: 'en' });
+  assert.match(forced.error.message, /重启失败：boom/, '显式偏好优先');
+
+  await service.dispose();
+});
+
+test('全局语言偏好读取：走 ctx.get("settings")，服务缺席/抛错都优雅降级', async () => {
+  const { dshLocalePreference } = await import('../lib/index.js');
+  const withSettings = (section) => ({
+    get: (name) => (name === 'settings' ? { get: (ns) => (ns === 'locale' ? section : undefined) } : undefined),
+  });
+
+  assert.equal(dshLocalePreference(withSettings({ preference: 'en' })), 'en', '读到显式选择');
+  assert.equal(dshLocalePreference(withSettings({})), null, '没显式选过 → null（交给「跟浏览器」）');
+  assert.equal(dshLocalePreference({}), null, '没有 settings 服务');
+  // ctx.settings（而非 ctx.get）对未 inject 的服务会抛——这里确认不会把插件带崩
+  assert.equal(dshLocalePreference({ get() { throw new Error('cannot get property "settings" without inject'); } }), null, '抛错也降级');
+});

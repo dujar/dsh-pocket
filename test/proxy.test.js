@@ -596,3 +596,55 @@ test('代理自己的 cookie 不会透传给上游 DSH', async () => {
   await proxy.close();
   await new Promise((r) => up.close(r));
 });
+test('登录页语言跟随 DSH 全局语言选择（未显式选择时跟浏览器）', async () => {
+  const http = await import('node:http');
+  const up = createServer((req, res) => { res.writeHead(200); res.end('ok'); });
+  await new Promise((r) => up.listen(0, '127.0.0.1', r));
+  let preference = null; // DSH 设置里的显式语言选择（未选 = null）
+  const proxy = await createPocketProxy({
+    port: 0, host: '127.0.0.1',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: { getToken: () => '12345678' },
+    getLocale: () => preference,
+  });
+  // 手机来的请求：Host 是隧道名（非 loopback 流量）→ 未认证时返回登录页
+  const get = (headers) => new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1', port: proxy.port, path: '/',
+      headers: { Host: 'abc.trycloudflare.com', Accept: 'text/html', ...headers },
+    }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+
+  try {
+    // 1) 没有任何语言信息 → zh 兜底
+    const zh = await get({});
+    assert.equal(zh.status, 401);
+    assert.ok(zh.body.includes('请输入 8 位数字密码'), '默认中文登录页');
+    assert.ok(zh.body.includes('<html lang="zh"'), 'html lang=zh');
+
+    // 2) DSH 里没显式选语言 → 跟手机浏览器（Accept-Language）
+    const byBrowser = await get({ 'Accept-Language': 'en-GB,en;q=0.9' });
+    assert.ok(byBrowser.body.includes('enter the 8-digit PIN'), '跟随浏览器语言 → 英文登录页');
+    assert.ok(byBrowser.body.includes('<html lang="en"'), 'html lang=en');
+    assert.ok(!/[一-龥]/.test(byBrowser.body), '英文页面里没有残留中文');
+
+    // 3) DSH 里显式选了 en → 即便手机浏览器是中文也用英文
+    preference = 'en';
+    const byPreference = await get({ 'Accept-Language': 'zh-CN,zh;q=0.9' });
+    assert.ok(byPreference.body.includes('enter the 8-digit PIN'), '全局语言选择压过浏览器语言');
+
+    // 4) Host 未授权页同样跟随
+    const forbidden = await get({ Host: 'evil.example.com' });
+    assert.equal(forbidden.status, 403);
+    assert.ok(forbidden.body.includes('Host not allowed'), '拦截页也跟随语言');
+  } finally {
+    await proxy.close();
+    await new Promise((r) => up.close(r));
+  }
+});
