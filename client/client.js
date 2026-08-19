@@ -1648,7 +1648,7 @@ function apply(ctx) {
   const rpcCall = (endpoint, payload, signal) => ctx.connection.rpc.call(POCKET_RPC_CHANNEL, endpoint, payload, signal);
   ctx.effect(() => ctx.locale.register(NS2, { zh: zh2, en: en2 }), "dsh-pocket: dictionaries");
   const t = ctx.locale.bind(NS2);
-  const registerSection = () => ctx.slots.inject(
+  ctx.slots.inject(
     "settings.section",
     () => ctx.slots.register(
       {
@@ -1661,9 +1661,6 @@ function apply(ctx) {
       PocketSettingsTab
     )
   );
-  registerSection();
-  ctx.on("locale/change", registerSection);
-  ctx.effect(() => () => ctx.off("locale/change", registerSection), "dsh-pocket: re-label on locale change");
 }
 
     return module.exports;

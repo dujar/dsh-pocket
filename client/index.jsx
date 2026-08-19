@@ -296,27 +296,25 @@ export function apply(ctx) {
     ctx.connection.rpc.call(POCKET_RPC_CHANNEL, endpoint, payload, signal);
 
   // 多语言：注册本页签的词典；bind 返回稳定引用的翻译函数（调用时读当前语言）。
-  // 语言切换（locale/change）→ 重新注册设置入口（settings.section 的 label 是
-  // 「注册时取一次」的字符串，shell 不订阅语言状态；重注册 = 官方约定的刷新方式，
-  // ledger 变化同时触发 shell 重渲染）。
+  // 入口只注册一次：settings 外壳的 sections 快照按 ctx.locale 的 revision 失效并
+  // 重新 resolve 每个 entry 的 label（见 dsh-client-ui-settings-general），所以
+  // `label: () => t('title')` 会在语言切换后被重新求值，无需重注册。
+  // ——也**不能**重注册：list slot 同 id 同优先级的第二次 register 会抛
+  //   「already has an entry with id "pocket"」，把语言切换一起带崩。
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-pocket: dictionaries');
   const t = ctx.locale.bind(NS);
-  const registerSection = () =>
-    ctx.slots.inject('settings.section', () =>
-      ctx.slots.register(
-        {
-          name: 'settings.section',
-          id: 'pocket',
-          order: 1,
-          label: () => t('title'),
-          inject: () => ({ rpcCall, t, locale: ctx.locale }),
-        },
-        PocketSettingsTab,
-      ),
-    );
-  registerSection();
-  ctx.on('locale/change', registerSection);
-  ctx.effect(() => () => ctx.off('locale/change', registerSection), 'dsh-pocket: re-label on locale change');
+  ctx.slots.inject('settings.section', () =>
+    ctx.slots.register(
+      {
+        name: 'settings.section',
+        id: 'pocket',
+        order: 1,
+        label: () => t('title'),
+        inject: () => ({ rpcCall, t, locale: ctx.locale }),
+      },
+      PocketSettingsTab,
+    ),
+  );
 }
 
 export { name, inject, redactStatus };

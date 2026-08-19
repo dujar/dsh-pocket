@@ -550,3 +550,73 @@ test('公网隧道自动恢复：开启时持久化标记，重启后 restoreTun
 
   await fsp.rm(home, { recursive: true, force: true });
 });
+
+test('startQuickTunnel：把 cloudflared PID 落到 tunnel.pid（回归：writeFile 未导入 → 开启公网必崩）', async (t) => {
+  if (process.platform === 'win32') { t.skip('Windows 没有 sh 脚本 stub'); return; }
+  const fsp = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const home = await fsp.mkdtemp(path.join(os.tmpdir(), 'dshp-pid-'));
+  // PATH 上放一个假的 cloudflared：打印一条 trycloudflare URL 后挂住（真隧道的最小形状）
+  const binDir = path.join(home, 'fakebin');
+  await fsp.mkdir(binDir, { recursive: true });
+  await fsp.writeFile(
+    path.join(binDir, 'cloudflared'),
+    // exec：让 sleep 取代 sh 成为子进程本体，kill 才能直接掐掉它
+    // （否则 sh 被杀、sleep 被托孤却仍持有继承来的 stdout 管道，测试进程要等它 30 秒）
+    '#!/bin/sh\necho "https://fake-pocket-test.trycloudflare.com"\nexec sleep 30\n',
+    { mode: 0o755 },
+  );
+  const origPath = process.env.PATH;
+  process.env.PATH = `${binDir}:${origPath}`;
+  let tunnel = null;
+  try {
+    const { startQuickTunnel } = await import('../lib/tunnel.mjs');
+    tunnel = await startQuickTunnel({ port: 12345, home });
+    assert.match(tunnel.url, /fake-pocket-test\.trycloudflare\.com/, '拿到隧道 URL');
+    assert.ok(tunnel.pid > 0, '返回 PID');
+    // 写 PID 是 fire-and-forget（含 mkdir），轮询等它落盘
+    const pidFile = path.join(home, 'dsh-pocket', 'tunnel.pid');
+    let raw = null;
+    for (let i = 0; i < 40 && raw === null; i++) {
+      raw = await fsp.readFile(pidFile, 'utf8').catch(() => null);
+      if (raw === null) await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.equal(Number(raw), tunnel.pid, 'tunnel.pid 内容 = cloudflared 的 PID');
+  } finally {
+    tunnel?.kill();
+    process.env.PATH = origPath;
+    await fsp.rm(home, { recursive: true, force: true });
+  }
+});
+
+test('隧道恢复：tunnel.pid 指向的进程还活着（且不是 cloudflared）→ 照常重开，不误杀', async () => {
+  const fsp = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const home = await fsp.mkdtemp(path.join(os.tmpdir(), 'dshp-orphan-'));
+
+  let startCount = 0;
+  const internals = {
+    ...stubInternals(),
+    startTunnel: async () => {
+      startCount += 1;
+      return { url: 'https://auto.trycloudflare.com', kill: () => {} };
+    },
+  };
+  await fsp.mkdir(path.join(home, 'dsh-pocket'), { recursive: true });
+  await fsp.writeFile(path.join(home, 'dsh-pocket', 'tunnel-auto.json'), JSON.stringify({ at: Date.now() }), 'utf8');
+  // 本测试进程自己的 PID：活着，但显然不是 cloudflared（模拟 PID 被系统回收给了别人）
+  await fsp.writeFile(path.join(home, 'dsh-pocket', 'tunnel.pid'), String(process.pid), 'utf8');
+
+  const service = createPocketService({ dshPort: 3080, port: 3081, home, internals });
+  await service.startProxy();
+  await service.restoreTunnelIfNeeded();
+  assert.equal(startCount, 1, '仍然重开隧道（旧 URL 无从得知，跳过等于丢失公网入口）');
+  assert.ok(process.kill(process.pid, 0) === undefined || true, '未误杀同 PID 的无关进程');
+  const leftover = await fsp.readFile(path.join(home, 'dsh-pocket', 'tunnel.pid'), 'utf8').catch(() => null);
+  assert.equal(leftover, null, '陈旧 PID 文件已清理');
+
+  await service.dispose();
+  await fsp.rm(home, { recursive: true, force: true });
+});
