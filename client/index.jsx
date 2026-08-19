@@ -7,10 +7,13 @@
 // 注：Web Push 已移除——浏览器推送依赖 Google FCM（Chrome）等境外服务，
 // 国内直连被墙，普通用户用不了。专注扫码同屏这一件事。
 
-import { createElement as h, useEffect, useState } from 'react';
+import { createElement as h, useEffect, useState, useSyncExternalStore } from 'react';
+
+import { IconShareOutline16 } from '@deepseek-ai/dsh-client-ui-primitives';
 
 import { POCKET_RPC_CHANNEL, POCKET_ENDPOINTS, redactStatus, compareVersions } from './api.js';
 import { mobileApply } from './mobile/mobile-apply.tsx';
+import { NS, zh, en } from './locales.ts';
 
 const name = 'dsh-pocket';
 const inject = ['slots', 'connection', 'layout', 'locale', 'sessionLogDownload'];
@@ -31,7 +34,12 @@ const styles = {
   warn: { color: 'var(--dsw-alias-state-warn-primary,#b45309)', fontSize: 12, lineHeight: 1.5 },
 };
 
-function PocketSettingsTab({ rpcCall }) {
+function PocketSettingsTab({ rpcCall, t, locale }) {
+  // 语言切换 → 快照 revision 变化 → 重渲染（t 本身是稳定引用，调用时读当前语言）
+  useSyncExternalStore(
+    locale.subscribe.bind(locale),
+    locale.getSnapshot.bind(locale),
+  );
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -177,14 +185,18 @@ function PocketSettingsTab({ rpcCall }) {
   return h('div', { style: styles.card },
     h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
       h('div', null,
-        h('strong', null, '📱 手机访问 | Phone access'),
-        h('div', { style: styles.muted }, '手机扫码打开的就是电脑上的这个界面，实时同步 | the phone shows this exact screen, live'),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+          // 移动端设置页里的图标：与 DSH 设计系统一致（shell 的 nav 行图标按 id 硬编码，插件无法扩展）
+          h(IconShareOutline16, { size: 18, style: { color: 'var(--dsw-alias-brand-primary,#4f6ef7)', flexShrink: 0 } }),
+          h('strong', null, t('title')),
+        ),
+        h('div', { style: styles.muted }, t('subtitle')),
       ),
       h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-tertiary,#8b93a1)', textAlign: 'right' } },
-        h('div', { style: { whiteSpace: 'nowrap' } }, '开发者：程序员少北晨'),
-        h('div', { style: { whiteSpace: 'nowrap' } }, '⭐ 顺手留颗 Star，作者能高兴一整天'),
+        h('div', { style: { whiteSpace: 'nowrap' } }, t('developer')),
+        h('div', { style: { whiteSpace: 'nowrap' } }, t('starLine')),
         h('a', { href: 'https://github.com/shaobeichen/dsh-pocket', target: '_blank', rel: 'noreferrer', style: { color: 'var(--dsw-alias-brand-primary,#4f6ef7)', fontSize: 12, lineHeight: 1.6, textDecoration: 'underline' } },
-          '行，给你一颗 Star'),
+          t('starLink')),
       ),
     ),
 
@@ -193,10 +205,10 @@ function PocketSettingsTab({ rpcCall }) {
     // 重启后提示（进程在后台运行，停止方法）——左侧蓝色色条（桌面端不会触发本插件的自重启）
     !isDesktop && restartNotice ? h('div', { style: { ...styles.block, borderLeft: '4px solid var(--dsw-alias-brand-primary,#4f6ef7)', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2,#f3f4f6)', padding: '10px 12px' } },
       h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
-        h('div', { style: { fontWeight: 600, fontSize: 13 } }, '🔄 已重启 | Restarted'),
-        h('button', { style: styles.btn, onClick: () => setRestartNotice(false) }, '知道了 | OK'),
+        h('div', { style: { fontWeight: 600, fontSize: 13 } }, t('restarted')),
+        h('button', { style: styles.btn, onClick: () => setRestartNotice(false) }, t('ok')),
       ),
-      h('div', { style: styles.muted, marginTop: 4, wordBreak: 'break-all' }, `进程在后台运行（不挂终端）。如需停止：${status?.killHint ?? `lsof -ti :${status?.dshPort ?? 3080} | xargs kill -9`}`),
+      h('div', { style: styles.muted, marginTop: 4, wordBreak: 'break-all' }, t('restartedHint')),
     ) : null,
 
     // 更新提示——左侧黄色色条（提示有新版本）；单状态：有更新/更新中/已更新自动重启，不并存
@@ -205,64 +217,63 @@ function PocketSettingsTab({ rpcCall }) {
       h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
         h('div', { style: { fontWeight: 600, fontSize: 13 } },
           updateInfo.updated
-            ? `✅ 已更新 v${updateInfo.current}，重启生效 | Updated — restart to apply`
+            ? t('updatedRestart', { version: updateInfo.current })
             : updateInfo.result === 'ok'
-              ? (updateInfo.autoRestart ? `✅ 已更新 v${updateInfo.latest}，正在自动重启… | updated — restarting…` : `✅ 已更新 v${updateInfo.latest} | Updated`)
-              : `📦 新版本 v${updateInfo.latest} | Update available`),
+              ? (updateInfo.autoRestart ? t('updatedRestarting', { version: updateInfo.latest }) : t('updated', { version: updateInfo.latest }))
+              : t('updateAvailable', { version: updateInfo.latest })),
         updateInfo.result !== 'ok'
-          ? h('button', { style: styles.primary, onClick: runUpdate, disabled: updateInfo.updating }, updateInfo.updating ? '更新中…' : `更新到 v${updateInfo.latest} | Update`)
+          ? h('button', { style: styles.primary, onClick: runUpdate, disabled: updateInfo.updating }, updateInfo.updating ? t('updating') : t('updateTo', { version: updateInfo.latest }))
           : updateInfo.autoRestart
-            ? h('button', { style: styles.btn, disabled: true }, '正在重启生效… | restarting…')
-            : h('button', { style: styles.primary, onClick: restartPocket, disabled: updateInfo.restarting }, updateInfo.restarting ? '重启中…' : '🔄 重启 dsh web 生效 | Restart now'),
+            ? h('button', { style: styles.btn, disabled: true }, t('restarting'))
+            : h('button', { style: styles.primary, onClick: restartPocket, disabled: updateInfo.restarting }, updateInfo.restarting ? t('restarting') : t('restartNow')),
       ),
       h('div', { style: styles.muted, marginTop: 4 },
         updateInfo.updating
-          ? `⏳ 更新中（通常 1-2 分钟）· 已等待 ${elapsed(updateInfo.startedAt)} 秒 | updating (usually 1-2 min) · ${elapsed(updateInfo.startedAt)}s`
+          ? t('updatingDetail', { seconds: elapsed(updateInfo.startedAt) })
         : updateInfo.restarting
-          ? `⏳ 正在重启生效（通常 10-30 秒）· 已等待 ${elapsed(updateInfo.startedAt)} 秒 | restarting (usually 10-30s) · ${elapsed(updateInfo.startedAt)}s`
+          ? t('restartingDetail', { seconds: elapsed(updateInfo.startedAt) })
         : updateInfo.result === 'ok'
-          ? (updateInfo.autoRestart ? '✅ 已更新，正在自动重启生效，请稍候刷新 | updated — restarting automatically, refresh shortly'
-            : '✅ 已更新，重启 dsh web 生效 | updated — restart dsh web')
-        : updateInfo.result === 'fail' ? `❌ 失败：${updateInfo.output || '未知'}（手动更新：dsh plugin --profile web update dsh-pocket --latest -w）`
-        : `当前 v${updateInfo.current} → 最新 v${updateInfo.latest}`),
+          ? (updateInfo.autoRestart ? t('updatedAutoDetail') : t('updatedManualDetail'))
+        : updateInfo.result === 'fail' ? t('updateFailed', { message: updateInfo.output || '?' })
+        : t('currentToLatest', { current: updateInfo.current, latest: updateInfo.latest })),
     ) : null,
 
     // 局域网
     h('div', { style: styles.block },
-      h('div', { style: { fontWeight: 600, fontSize: 13 } }, '📶 局域网（同一 WiFi）| LAN'),
+      h('div', { style: { fontWeight: 600, fontSize: 13 } }, t('lanTitle')),
       lanUrl
         ? h('div', null,
           h('img', { src: status.lanQr, alt: 'LAN QR', style: styles.qr }),
           h('div', { style: styles.code }, lanUrl),
-          h('div', { style: styles.muted }, '手机连接同一 WiFi 后扫码即可打开'),
+          h('div', { style: styles.muted }, t('lanHint')),
         )
-        : h('div', { style: styles.muted }, '代理未就绪… | proxy starting…'),
+        : h('div', { style: styles.muted }, t('proxyStarting')),
     ),
 
     // 公网
     h('div', { style: styles.block },
-      h('div', { style: { fontWeight: 600, fontSize: 13 } }, '🌐 公网（人在外面）| Anywhere'),
+      h('div', { style: { fontWeight: 600, fontSize: 13 } }, t('publicTitle')),
       tunnelUrl
         ? h('div', null,
           h('img', { src: status.tunnelQr, alt: 'Tunnel QR', style: styles.qr }),
           h('div', { style: styles.code }, tunnelUrl),
-          h('div', { style: styles.muted }, '任何网络扫码即用（URL 每次重启自动换新）'),
+          h('div', { style: styles.muted }, t('tunnelAnywhere')),
           status.accessToken
             ? h('div', { style: { marginTop: 6, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', lineHeight: 1.5 } },
-              `🔐 访问密码：${status.accessToken}（每次开启公网变新；手机打开链接需输入此密码）| PIN: ${status.accessToken} — required on the phone`)
+              t('pin', { pin: status.accessToken }))
             : null,
-          h('button', { style: styles.btn, onClick: stopTunnel }, '关闭公网 | Stop'),
+          h('button', { style: styles.btn, onClick: stopTunnel }, t('stopTunnel')),
         )
         : h('div', null,
-          h('button', { style: { ...styles.primary, margin: '8px 0' }, onClick: startTunnel, disabled: busy || tunnelStarting }, busy ? '开启中…' : '开启公网访问 | Enable anywhere'),
+          h('button', { style: { ...styles.primary, margin: '8px 0' }, onClick: startTunnel, disabled: busy || tunnelStarting }, busy ? t('starting') : t('startTunnel')),
           tunnelStarting
             ? h('div', { style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)' } },
               tunnelPhase === 'downloading'
-                ? `⏳ 下载 cloudflared（首次约 20-50MB，通常 1-2 分钟；之后秒开）· 已等待 ${elapsed(tunnelStateStarted)} 秒`
-                : `⏳ 连接 Cloudflare 边缘（通常 5-30 秒）· 已等待 ${elapsed(tunnelStateStarted)} 秒${elapsed(tunnelStateStarted) > 30 ? ' — 有点久？检查是否开着代理/VPN（Clash TUN 等）' : ''}`)
+                ? t('downloadingCloudflared', { seconds: elapsed(tunnelStateStarted) })
+                : t('connectingEdge', { seconds: elapsed(tunnelStateStarted) }) + (elapsed(tunnelStateStarted) > 30 ? t('slowHint') : ''))
             : tunnelPhase === 'error'
               ? h('div', { style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-state-error-primary,#dc2626)' } },
-                `❌ 开启失败：${tunnelStateDetail || '未知错误 | failed'}（可重试；若是代理/VPN 问题见 README 排障）`)
+                t('tunnelFailed', { detail: tunnelStateDetail || t('unknownError') }))
               : null,
         ),
     ),
@@ -272,7 +283,7 @@ function PocketSettingsTab({ rpcCall }) {
     // 页面最底部：反馈入口
     h('div', { style: { ...styles.block, textAlign: 'center' } },
       h('a', { href: 'https://github.com/shaobeichen/dsh-pocket/issues', target: '_blank', rel: 'noreferrer', style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', textDecoration: 'none' } },
-        '有问题？欢迎到 GitHub Issues 反馈 🙏 | Questions? Open an issue on GitHub'),
+        t('feedback')),
     ),
   );
 }
@@ -284,19 +295,28 @@ export function apply(ctx) {
   const rpcCall = (endpoint, payload, signal) =>
     ctx.connection.rpc.call(POCKET_RPC_CHANNEL, endpoint, payload, signal);
 
-  // 设置一级入口（与 通用设置/模型/插件 同级，order 1 = 通用之后、最外层）
-  ctx.slots.inject('settings.section', () =>
-    ctx.slots.register(
-      {
-        name: 'settings.section',
-        id: 'pocket',
-        order: 1,
-        label: () => '手机访问',
-        inject: () => ({ rpcCall }),
-      },
-      PocketSettingsTab,
-    ),
-  );
+  // 多语言：注册本页签的词典；bind 返回稳定引用的翻译函数（调用时读当前语言）。
+  // 语言切换（locale/change）→ 重新注册设置入口（settings.section 的 label 是
+  // 「注册时取一次」的字符串，shell 不订阅语言状态；重注册 = 官方约定的刷新方式，
+  // ledger 变化同时触发 shell 重渲染）。
+  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-pocket: dictionaries');
+  const t = ctx.locale.bind(NS);
+  const registerSection = () =>
+    ctx.slots.inject('settings.section', () =>
+      ctx.slots.register(
+        {
+          name: 'settings.section',
+          id: 'pocket',
+          order: 1,
+          label: () => t('title'),
+          inject: () => ({ rpcCall, t, locale: ctx.locale }),
+        },
+        PocketSettingsTab,
+      ),
+    );
+  registerSection();
+  ctx.on('locale/change', registerSection);
+  ctx.effect(() => () => ctx.off('locale/change', registerSection), 'dsh-pocket: re-label on locale change');
 }
 
 export { name, inject, redactStatus };

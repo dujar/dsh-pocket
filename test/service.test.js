@@ -403,34 +403,27 @@ test('stop 竞态：stop 打断 in-flight 后立即 start，不会并发 spawn c
   await service.dispose();
 });
 
-test('killHint：按平台返回停止命令（Windows 无 lsof）', async () => {
-  const { killHint } = await import('../lib/web-rpc.js');
-  const hint = killHint(3080);
-  if (process.platform === 'win32') {
-    assert.ok(hint.includes('netstat') && hint.includes('taskkill'), 'Windows 用 netstat/taskkill');
-  } else {
-    assert.ok(hint.includes('lsof -ti :3080'), 'macOS/Linux 用 lsof');
-  }
-  assert.ok(!hint.includes('undefined'), '端口正确插入');
-});
 
-test('tsinghuaBottleUrl：按平台/架构匹配清华 bottle（Windows 无匹配；mock 目录，不依赖外网）', async () => {
+test('tsinghuaBottleUrl：从 Homebrew formula API 取权威摘要后拼清华 URL（不信任目录抓取）', async () => {
   const { tsinghuaBottleUrl } = await import('../lib/tunnel.mjs');
   const origFetch = globalThis.fetch;
-  // mock 清华目录页（CI 在境外，真实访问清华会超时导致测试抖动）
+  // mock formulae.brew.sh（CI 无外网时也不抖）；清华目录页**根本不会被访问**
   globalThis.fetch = async (url) => {
-    if (String(url).includes('mirrors.tuna.tsinghua.edu.cn')) {
+    if (String(url).includes('formulae.brew.sh')) {
       return {
         ok: true,
         status: 200,
-        text: async () => `
-          <a href="cloudflared-2026.8.2.arm64_sequoia.bottle.tar.gz">
-          <a href="cloudflared-2026.8.2.arm64_sonoma.bottle.tar.gz">
-          <a href="cloudflared-2026.8.2.arm64_tahoe.bottle.tar.gz">
-          <a href="cloudflared-2026.8.2.arm64_linux.bottle.tar.gz">
-          <a href="cloudflared-2026.8.2.sonoma.bottle.tar.gz">
-          <a href="cloudflared-2026.8.2.x86_64_linux.bottle.tar.gz">
-        `,
+        json: async () => ({
+          versions: { stable: '2026.8.2' },
+          bottle: { stable: { files: {
+            arm64_tahoe: { sha256: 'aa'.repeat(32) },
+            arm64_sequoia: { sha256: 'bb'.repeat(32) },
+            arm64_sonoma: { sha256: 'cc'.repeat(32) },
+            sonoma: { sha256: 'dd'.repeat(32) },
+            arm64_linux: { sha256: 'ee'.repeat(32) },
+            x86_64_linux: { sha256: 'ff'.repeat(32) },
+          } } },
+        }),
       };
     }
     return origFetch(url);
@@ -438,16 +431,20 @@ test('tsinghuaBottleUrl：按平台/架构匹配清华 bottle（Windows 无匹�
   try {
     // Windows：无 Homebrew bottle → null
     assert.equal(await tsinghuaBottleUrl({ os: 'windows', a: 'amd64' }), null, 'Windows 不走清华');
-    // macOS arm64 → 清华 arm64_ 开头的 bottle URL
-    const macUrl = await tsinghuaBottleUrl({ os: 'darwin', a: 'arm64' });
-    assert.ok(macUrl && macUrl.includes('mirrors.tuna.tsinghua.edu.cn'), 'macOS 有清华 URL: ' + macUrl);
-    assert.ok(/arm64_(sequoia|sonoma|tahoe)\.bottle\.tar\.gz$/.test(macUrl), '匹配 arm64 macOS bottle: ' + macUrl);
+    // macOS arm64 → 按新→旧代号选 bottle；返回 {url, digest}
+    const mac = await tsinghuaBottleUrl({ os: 'darwin', a: 'arm64' });
+    assert.ok(mac?.url?.includes('mirrors.tuna.tsinghua.edu.cn'), 'macOS 有清华 URL: ' + mac?.url);
+    assert.ok(/arm64_(tahoe|sequoia|sonoma)\.bottle\.tar\.gz$/.test(mac.url), '匹配 arm64 macOS bottle: ' + mac.url);
+    assert.equal(mac.digest, 'aa'.repeat(32), '摘要来自 formula API（新→旧选中最新的 tahoe）');
     // macOS Intel → 无 arm64 前缀的 bottle
-    const intelUrl = await tsinghuaBottleUrl({ os: 'darwin', a: 'amd64' });
-    assert.ok(intelUrl && !/arm64_/.test(intelUrl), 'Intel 用无前缀 bottle: ' + intelUrl);
+    const intel = await tsinghuaBottleUrl({ os: 'darwin', a: 'amd64' });
+    assert.ok(intel?.url && !/arm64_/.test(intel.url), 'Intel 用无前缀 bottle: ' + intel?.url);
     // Linux
-    const linuxUrl = await tsinghuaBottleUrl({ os: 'linux', a: 'arm64' });
-    assert.ok(linuxUrl && linuxUrl.includes('arm64_linux'), 'Linux arm64: ' + linuxUrl);
+    const linux = await tsinghuaBottleUrl({ os: 'linux', a: 'arm64' });
+    assert.ok(linux?.url?.includes('arm64_linux'), 'Linux arm64: ' + linux?.url);
+    // formula API 不通 → null（绝不再降级成无校验的目录抓取）
+    globalThis.fetch = async () => { throw new Error('net down'); };
+    assert.equal(await tsinghuaBottleUrl({ os: 'darwin', a: 'arm64' }), null, '权威摘要不可达 → 放弃清华');
   } finally {
     globalThis.fetch = origFetch;
   }
