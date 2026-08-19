@@ -95,7 +95,7 @@ test('WS 首帧（握手后立即发出，进 upgrade head）必须送达上游�
       const sock = connect(proxy.port, '127.0.0.1', () => {
         sock.write(
           `GET /api/events.host HTTP/1.1\r\n` +
-          `Host: whatever:3081\r\n` +
+          `Host: 127.0.0.1:${proxy.port}\r\n` +
           `Upgrade: websocket\r\n` +
           `Connection: Upgrade\r\n` +
           `Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n` + // 规范 16 字节 key
@@ -207,7 +207,7 @@ test('WS upgrade 遇非 101 响应：客户端拿到状态行，不悬挂', asyn
     const got403 = await new Promise((resolve, reject) => {
       const sock = connect(proxy.port, '127.0.0.1', () => {
         sock.write(
-          `GET /api/events.host HTTP/1.1\r\nHost: x:3081\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+          `GET /api/events.host HTTP/1.1\r\nHost: 127.0.0.1:${proxy.port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
           `Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`,
         );
       });
@@ -317,7 +317,7 @@ test('压缩：大 JSON 响应流式 gzip（客户端解压内容一致）；SSE
   }
 });
 
-test('访问令牌认证（issue #13）：公网需登录、cookie 放行、局域网免密码、WS 校验', async () => {
+test('访问认证（v1.8）：非 loopback 来源一律要 PIN；会话 cookie 不含 PIN；Host 白名单挡 rebinding', async () => {
   // fetch 不能设置 Host 头（forbidden header）→ 全部用原始 http.request
   const http = await import('node:http');
   const TOKEN = '12345678';
@@ -325,11 +325,16 @@ test('访问令牌认证（issue #13）：公网需登录、cookie 放行、局�
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end('<html><body>dsh</body></html>');
   });
+  // 上游要处理 WS upgrade（步骤 8 带会话的握手会被转发到这里）
+  const wss = new WebSocketServer({ noServer: true });
+  up.on('upgrade', (req, socket, head) => {
+    wss.handleUpgrade(req, socket, head, (ws) => { ws.on('message', (m) => ws.send(m)); });
+  });
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
   const proxy = await createPocketProxy({
     port: 0, host: '127.0.0.1',
     upstream: { host: '127.0.0.1', port: up.address().port },
-    auth: { getToken: () => TOKEN, isProtected: (host) => /trycloudflare\.com$/.test(host) },
+    auth: { getToken: () => TOKEN },
   });
   const raw = (headers, method = 'GET', body, path = '/') => new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port: proxy.port, path, method, headers }, (res) => {
@@ -341,56 +346,253 @@ test('访问令牌认证（issue #13）：公网需登录、cookie 放行、局�
     if (body) req.write(body);
     req.end();
   });
+  // 来自 127.0.0.1 的请求带着隧道 Host = cloudflared 转进来的公网流量 → 要 PIN
   const publicH = { Host: 'abc.trycloudflare.com', Accept: 'text/html' };
-  const lanH = { Host: '192.168.1.50:3081', Accept: 'text/html' };
 
-  // 1) 公网无 cookie → 登录页
+  // 1) 公网无会话 → 登录页（HTML 导航也 401，不再假装 200）
+  try {
   const r1 = await raw(publicH);
-  assert.equal(r1.status, 200);
+  assert.equal(r1.status, 401, '未认证返回 401');
   assert.ok(r1.body.includes('访问密码'), '返回登录页');
 
-  // 2) 公网 API 无 cookie → 401（非 HTML 路径）
+  // 2) 公网 API 无会话 → 401（非 HTML 路径）
   const r2 = await raw({ ...publicH, Accept: 'application/json' }, 'GET', undefined, '/api/hello');
   assert.equal(r2.status, 401, 'API 未认证 401');
 
-  // 3) 错误密码 → 登录页带错误提示
+  // 3) 错误密码 → 401 + 错误提示
   const r3 = await raw({ ...publicH, 'Content-Type': 'application/x-www-form-urlencoded' }, 'POST', 'token=00000000', '/pocket-login');
+  assert.equal(r3.status, 401, '错误密码 401');
   assert.ok(r3.body.includes('密码错误'), '错误密码提示');
 
-  // 4) 正确密码 → Set-Cookie + 302
+  // 4) 正确密码 → Set-Cookie + 302；cookie 是随机会话 id，**绝不包含 PIN 本身**
   const r4 = await raw({ ...publicH, 'Content-Type': 'application/x-www-form-urlencoded' }, 'POST', 'token=' + TOKEN, '/pocket-login');
   assert.equal(r4.status, 302, '正确密码重定向');
   const sc = (r4.headers['set-cookie'] || []).join(';');
-  assert.ok(sc.includes('dsh_pocket_token=' + TOKEN), '种 HttpOnly cookie');
+  assert.ok(sc.includes('dsh_pocket_sid='), '种会话 cookie');
+  assert.ok(!sc.includes(TOKEN), 'cookie 不含 PIN');
   assert.ok(sc.includes('HttpOnly'), 'HttpOnly');
+  assert.ok(sc.includes('SameSite=Strict'), 'SameSite=Strict');
+  const sid = /dsh_pocket_sid=([0-9a-f]+)/.exec(sc)?.[1];
+  assert.ok(sid && sid.length === 64, '64 位随机会话 id');
 
-  // 5) 带 cookie → 放行
-  const r5 = await raw({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: 'dsh_pocket_token=' + TOKEN });
-  assert.equal(r5.status, 200, '带 cookie 放行');
+  // 5) 带会话 cookie → 放行
+  const r5 = await raw({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: 'dsh_pocket_sid=' + sid });
+  assert.equal(r5.status, 200, '带会话放行');
   assert.ok(r5.body.includes('dsh'), '内容正常');
 
-  // 6) 局域网 Host → 免认证
-  const r6 = await raw(lanH);
-  assert.equal(r6.status, 200);
-  assert.ok(!r6.body.includes('访问密码'), '局域网免密码直接进');
+  // 6) 伪造 Host（rebinding 风格）→ 403，与是否带会话无关
+  const r6 = await raw({ Host: 'evil.example.com', Accept: 'text/html', Cookie: 'dsh_pocket_sid=' + sid });
+  assert.equal(r6.status, 403, '非白名单 Host 被拒');
+  assert.ok(r6.body.includes('主机名未授权'), '提示 Host 未授权');
 
-  // 7) WS：未认证 → 拒绝
-  const wsOk = await new Promise((resolve) => {
+  // 7) 无 Host 头 → 403（HTTP/1.1 非法；旧实现在这里放行）。node http 客户端
+  //    会自动补默认 Host，必须用裸 socket 才能发出「没有 Host」的请求
+  const r7 = await new Promise((resolve) => {
     const sock = connect(proxy.port, '127.0.0.1', () => {
-      sock.write(
-        'GET /api/events.host HTTP/1.1\r\nHost: abc.trycloudflare.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
-      );
+      sock.write('GET / HTTP/1.1\r\nAccept: text/html\r\n\r\n');
+    });
+    let buf = '';
+    const timer = setTimeout(() => { sock.destroy(); resolve('timeout'); }, 2000);
+    sock.on('data', (c) => { buf += c.toString('latin1'); if (buf.includes('\r\n\r\n')) { clearTimeout(timer); sock.destroy(); resolve(buf.split('\r\n')[0]); } });
+    sock.on('error', () => { clearTimeout(timer); resolve('error'); });
+  });
+  // Node 的 http server 在到达我们闸门之前就会用 400 拒绝无 Host 的 HTTP/1.1 请求；
+  // 无论如何该请求都到不了上游——两种状态码都视为「拒绝」
+  assert.ok(/^HTTP\/1\.1 (400|403)/.test(String(r7)), '无 Host 头被拒绝（实得: ' + r7);
+
+  // 8) WS：未认证 → 拒绝；带会话 → 放行
+  const wsTry = (cookie) => new Promise((resolve) => {
+    const sock = connect(proxy.port, '127.0.0.1', () => {
+      const lines = [
+        'GET /api/events.host HTTP/1.1',
+        'Host: abc.trycloudflare.com',
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+        'Sec-WebSocket-Version: 13',
+      ];
+      if (cookie) lines.push('Cookie: dsh_pocket_sid=' + cookie);
+      sock.write(lines.join('\r\n') + '\r\n\r\n');
     });
     let buf = '';
     const timer = setTimeout(() => { sock.destroy(); resolve('timeout'); }, 2000);
     sock.on('data', (c) => {
       buf += c.toString('latin1');
-      if (buf.includes('101') || buf.includes('401')) { clearTimeout(timer); sock.destroy(); resolve(buf.includes('101') ? 'ok' : 'denied'); }
+      if (buf.includes('101') || buf.includes('401') || buf.includes('403')) { clearTimeout(timer); sock.destroy(); resolve(buf.includes('101') ? 'ok' : 'denied'); }
     });
     sock.on('error', () => { clearTimeout(timer); resolve('denied'); });
   });
-  assert.equal(wsOk, 'denied', 'WS 未认证被拒');
+  assert.equal(await wsTry(null), 'denied', 'WS 未认证被拒');
+  assert.equal(await wsTry(sid), 'ok', 'WS 带会话放行');
+  } finally {
+  await proxy.close();
+  await new Promise((r) => up.close(r));
+  }
+});
 
+test('访问认证（v1.8）：局域网来源也要 PIN；lanRequiresPin:false 可恢复旧行为', async (t) => {
+  const http = await import('node:http');
+  const os = await import('node:os');
+  const TOKEN = '12345678';
+  // 找一个本机非 loopback IPv4，用「连自己的局域网 IP」模拟手机来源（remoteAddress 是 LAN IP）
+  const lanIp = Object.values(os.networkInterfaces()).flat()
+    .find((i) => i?.family === 'IPv4' && !i.internal && !i.address.startsWith('127.') && !i.address.startsWith('169.254.'))?.address;
+  if (!lanIp) { t.skip('本机无可用局域网 IP，跳过来源 IP 测试'); return; }
+  const up = createServer((req, res) => { res.writeHead(200); res.end('ok'); });
+  await new Promise((r) => up.listen(0, '127.0.0.1', r));
+  // 绑定 0.0.0.0 才能从「自己的 LAN IP」连进来
+  const proxy = await createPocketProxy({
+    port: 0, host: '0.0.0.0',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: { getToken: () => TOKEN },
+  });
+  const raw = (headers, path = '/') => new Promise((resolve, reject) => {
+    const req = http.request({ host: lanIp, port: proxy.port, path, headers }, (res) => {
+      res.resume();
+      res.on('end', () => resolve({ status: res.statusCode, remote: req.socket.remoteAddress }));
+    });
+    // 部分环境（防火墙/异网段）连自己 LAN IP 会静默丢包——设短超时，失败就跳过
+    req.setTimeout(4000, () => req.destroy(new Error('connect timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+  const lanH = { Host: lanIp + ':' + proxy.port, Accept: 'application/json' };
+
+  // 1) 来源是 LAN IP（不是 loopback）→ 要 PIN
+  let r1;
+  try { r1 = await raw(lanH, '/api/hello'); } catch {
+    t.skip('连不上本机 LAN IP，跳过（环境无此通路）');
+    await proxy.close();
+    await new Promise((r) => up.close(r));
+    return;
+  }
+  assert.equal(r1.status, 401, '局域网未认证 401');
+
+  // 2) 输对 PIN → 302 + 会话
+  const r2 = await new Promise((resolve, reject) => {
+    const req = http.request({ host: lanIp, port: proxy.port, path: '/pocket-login', method: 'POST', headers: { ...lanH, 'Content-Type': 'application/x-www-form-urlencoded' } }, (res) => {
+      res.resume(); res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.write('token=' + TOKEN);
+    req.end();
+  });
+  assert.equal(r2, 302, 'LAN 输对 PIN 登录成功');
+  await proxy.close();
+
+  // 3) lanRequiresPin:false → 局域网免密码（公网隧道仍要）
+  const proxy2 = await createPocketProxy({
+    port: 0, host: '0.0.0.0',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: { getToken: () => TOKEN, lanRequiresPin: false },
+  });
+  const r3 = await new Promise((resolve, reject) => {
+    const req = http.request({ host: lanIp, port: proxy2.port, path: '/api/hello', headers: { Host: lanIp + ':' + proxy2.port, Accept: 'application/json' } }, (res) => {
+      res.resume(); res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  assert.equal(r3, 200, 'lanRequiresPin:false 局域网免密码');
+  await proxy2.close();
+  await new Promise((r) => up.close(r));
+});
+
+test('访问认证（v1.8）：失败限流——指数退避 + 锁定', async () => {
+  const http = await import('node:http');
+  const { createRateLimiter } = await import('../lib/auth.mjs');
+  const TOKEN = '12345678';
+  const up = createServer((req, res) => { res.writeHead(200); res.end('ok'); });
+  await new Promise((r) => up.listen(0, '127.0.0.1', r));
+  const proxy = await createPocketProxy({
+    port: 0, host: '127.0.0.1',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: {
+      getToken: () => TOKEN,
+      limiter: createRateLimiter({ softLimit: 1, hardLimit: 3, lockoutMs: 60_000, maxDelayMs: 200 }),
+    },
+  });
+  const post = (token) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: proxy.port, path: '/pocket-login', method: 'POST', headers: { Host: 'abc.trycloudflare.com', 'Content-Type': 'application/x-www-form-urlencoded' } }, (res) => {
+      res.resume(); res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.write('token=' + token);
+    req.end();
+  });
+  assert.equal(await post('00000000'), 401, '第 1 次失败 401');
+  assert.equal(await post('00000000'), 401, '第 2 次失败 401');
+  assert.equal(await post('00000000'), 401, '第 3 次失败 401');
+  assert.equal(await post('00000000'), 429, '超过阈值 → 429 锁定');
+  assert.equal(await post(TOKEN), 429, '锁定期间即使密码正确也 429');
+
+  // 正确密码在未锁定时可登录并清零计数
+  const proxy2 = await createPocketProxy({
+    port: 0, host: '127.0.0.1',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: { getToken: () => TOKEN, limiter: createRateLimiter({ softLimit: 1, hardLimit: 10 }) },
+  });
+  const post2 = (token) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: proxy2.port, path: '/pocket-login', method: 'POST', headers: { Host: 'abc.trycloudflare.com', 'Content-Type': 'application/x-www-form-urlencoded' } }, (res) => {
+      res.resume(); res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.write('token=' + token);
+    req.end();
+  });
+  assert.equal(await post2('00000000'), 401);
+  assert.equal(await post2(TOKEN), 302, '密码正确 → 302');
+  await proxy.close();
+  await proxy2.close();
+  await new Promise((r) => up.close(r));
+});
+
+test('代理自己的 cookie 不会透传给上游 DSH', async () => {
+  const http = await import('node:http');
+  let upstreamCookies = null;
+  const up = createServer((req, res) => {
+    upstreamCookies = req.headers.cookie ?? null;
+    res.writeHead(200); res.end('ok');
+  });
+  await new Promise((r) => up.listen(0, '127.0.0.1', r));
+  const proxy = await createPocketProxy({
+    port: 0, host: '127.0.0.1',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: { getToken: () => '12345678' },
+  });
+  const res = await new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: proxy.port, path: '/', headers: {
+      Host: 'abc.trycloudflare.com',
+      Cookie: 'dsh_pocket_sid=aa11; dsh_pocket_token=secret; other=keep-me',
+    } }, (r) => { r.resume(); r.on('end', () => resolve(r.statusCode)); });
+    req.on('error', reject);
+    req.end();
+  });
+  assert.equal(res, 401, '带无效会话被拦');
+  assert.equal(upstreamCookies, null, '被拦请求不触达上游');
+
+  // 有效会话 + 混合 cookie → 上游只看到自己的 cookie
+  const login = await new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: proxy.port, path: '/pocket-login', method: 'POST', headers: { Host: 'abc.trycloudflare.com', 'Content-Type': 'application/x-www-form-urlencoded' } }, (r) => {
+      resolve((r.headers['set-cookie'] || []).join(';'));
+      r.resume();
+    });
+    req.on('error', reject);
+    req.write('token=12345678');
+    req.end();
+  });
+  const sid = /dsh_pocket_sid=([0-9a-f]+)/.exec(login)?.[1];
+  assert.ok(sid, '拿到会话');
+  const res2 = await new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: proxy.port, path: '/', headers: {
+      Host: 'abc.trycloudflare.com',
+      Cookie: `dsh_pocket_sid=${sid}; other=keep-me`,
+    } }, (r) => { r.resume(); r.on('end', () => resolve(r.statusCode)); });
+    req.on('error', reject);
+    req.end();
+  });
+  assert.equal(res2, 200, '有效会话放行');
+  assert.equal(upstreamCookies, 'other=keep-me', '代理 cookie 被摘除，其余透传');
   await proxy.close();
   await new Promise((r) => up.close(r));
 });

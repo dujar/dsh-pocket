@@ -43,7 +43,9 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 |---|---|
 | 📶 LAN QR access | Works out of the box: Settings → Phone access — scan the LAN QR on the same Wi-Fi |
 | 🌐 Public QR (from anywhere) | Click "Enable anywhere" → cloudflared tunnel → scan the public QR over 4G / any network |
-| 🔐 Public access PIN | Public links require an **8-digit PIN** (rotated every time the tunnel starts — old links die instantly); LAN stays password-free |
+| 🔐 Access PIN | **LAN and public** both require an **8-digit PIN** (local browser exempt; rotated on every tunnel start — old links die instantly) |
+| 🌍 i18n | Settings tab follows DSH's global locale (中文 / English) |
+| 🛡️ Verified downloads | cloudflared binaries are byte-checked against GitHub's official SHA-256; mirrors are just transports |
 | ⚡ Real-time sync | Streaming output passes through WebSocket untouched — what the computer renders, the phone renders live; fully interactive both ways |
 | 📱 Mobile-adaptive layout | Narrow screens get a drawer layout automatically (ported from dsh-web-mobile, MIT): sidebar drawer, full-width conversation, safe-area insets, touch optimizations |
 | 🗜️ Transfer compression | Large JSON responses are gzip/brotli'd on the fly (17MB session history → ~1.3MB) — faster loads, less mobile data |
@@ -75,7 +77,7 @@ npx @deepseek-ai/dsh web
 
 ### LAN (same Wi-Fi)
 
-Settings → **Phone access** → scan the "📶 LAN" QR code → the phone opens the exact same DSH, in real time.
+Settings → **Phone access** → scan the "📶 LAN" QR code → enter the **8-digit PIN** → the phone opens the exact same DSH, in real time.
 
 ### Public (from anywhere)
 
@@ -85,11 +87,14 @@ On the same page click "**Enable anywhere**" → wait for the tunnel (first run 
 
 ## ⚠️ Security (read first)
 
-- **DSH can execute code on your computer.** **LAN** QR/URL is the key (no password) — **never share the LAN QR or URL**.
-- **Public** access is protected by an **8-digit PIN**: the link is random, the PIN rotates on every tunnel start, and old links die instantly — even a leaked link can't get in.
-- The public URL is randomly assigned by cloudflared and **changes on every restart** (old links die automatically — a natural key rotation).
-- LAN mode exposes nothing publicly; only devices on the same network can reach it.
-- Built for personal use; the PIN lives in `$DSH_HOME/dsh-pocket/token` and is re-rolled by restarting the public tunnel.
+- **DSH can execute code on your computer.** Both **LAN and public** access require an **8-digit PIN** (the local browser is exempt; after login a session cookie is set, valid 12 hours).
+- Brute-force protection: **consecutive failures from one IP back off exponentially, then lock out for 15 minutes**.
+- **DNS rebinding protection**: the proxy validates the `Host` header and only allows local addresses / `localhost` / `*.trycloudflare.com` (plus domains listed in `DSH_POCKET_ALLOWED_HOSTS`) — arbitrary web pages cannot obtain same-origin reads through the proxy.
+- cloudflared downloads are **verified byte-for-byte against the official SHA-256** before execution; third-party mirrors act only as CDNs.
+- The public URL is randomly assigned by cloudflared and **changes on every restart**; the PIN rotates on every tunnel start and all old sessions are invalidated at the same time.
+- The session cookie is a **random id, not the PIN** (HttpOnly + SameSite=Strict; Secure on the tunnel leg) and is never forwarded to upstream DSH.
+- The PIN lives in `$DSH_HOME/dsh-pocket/token` (mode 0600) and is re-rolled by restarting the public tunnel.
+- Note: while the proxy runs, **any web page you browse** can send requests to the proxy (same-origin protection is enforced by the proxy itself, see above) — avoid using DSH for sensitive work on untrusted networks.
 
 ## 🩹 Troubleshooting (traps users step on)
 
