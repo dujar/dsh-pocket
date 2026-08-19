@@ -10,6 +10,7 @@
 import { createElement as h, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { IconPhone16, installSettingsNavIcon } from './phone-icon.ts';
+import { installTabStyles } from './tab-css.ts';
 
 import { POCKET_RPC_CHANNEL, POCKET_ENDPOINTS, redactStatus, compareVersions } from './api.js';
 import { mobileApply } from './mobile/mobile-apply.tsx';
@@ -26,10 +27,7 @@ const styles = {
   block: { borderTop: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', marginTop: 16, paddingTop: 16 },
   muted: { color: 'var(--dsw-alias-label-tertiary,#8b93a1)', fontSize: 12, lineHeight: 1.5 },
   code: { fontFamily: 'ui-monospace,Menlo,monospace', fontSize: 12, wordBreak: 'break-all', margin: '6px 0 10px', color: 'var(--dsw-alias-label-primary,inherit)' },
-  // 主按钮：官方 md 胶囊形（36px）
-  primary: { font: 'inherit', cursor: 'pointer', border: 'none', background: 'var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary,#4f6ef7))', color: '#fff', height: 36, padding: '0 16px', borderRadius: 999, fontSize: 13, fontWeight: 500, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
-  // 次级按钮：官方 outline/ghost 胶囊形
-  btn: { font: 'inherit', cursor: 'pointer', border: '1px solid var(--dsw-alias-button-ghost-active-border, var(--dsw-alias-border-l2,#d1d5db))', background: 'var(--dsw-alias-bg-layer-1,#fff)', color: 'var(--dsw-alias-label-primary,inherit)', height: 36, padding: '0 16px', borderRadius: 999, fontSize: 13, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
+  // 按钮的形状与 hover/focus/disabled 状态都在 client/tab-css.ts（内联 style 写不出状态）
   qr: { width: 220, height: 220, borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', margin: '8px 0' },
   warn: { color: 'var(--dsw-alias-state-warn-primary,#b45309)', fontSize: 12, lineHeight: 1.5 },
 };
@@ -209,7 +207,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     !isDesktop && restartNotice ? h('div', { style: { ...styles.block, borderLeft: '4px solid var(--dsw-alias-brand-primary,#4f6ef7)', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2,#f3f4f6)', padding: '10px 12px' } },
       h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
         h('div', { style: { fontWeight: 600, fontSize: 13 } }, t('restarted')),
-        h('button', { style: styles.btn, onClick: () => setRestartNotice(false) }, t('ok')),
+        h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-sm', onClick: () => setRestartNotice(false) }, t('ok')),
       ),
       h('div', { style: styles.muted, marginTop: 4, wordBreak: 'break-all' }, t('restartedHint')),
     ) : null,
@@ -225,10 +223,14 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
               ? (updateInfo.autoRestart ? t('updatedRestarting', { version: updateInfo.latest }) : t('updated', { version: updateInfo.latest }))
               : t('updateAvailable', { version: updateInfo.latest })),
         updateInfo.result !== 'ok'
-          ? h('button', { style: styles.primary, onClick: runUpdate, disabled: updateInfo.updating }, updateInfo.updating ? t('updating') : t('updateTo', { version: updateInfo.latest }))
+          ? h('button', { type: 'button', className: updateInfo.updating ? 'dshp-btn dshp-btn-primary dshp-btn-loading' : 'dshp-btn dshp-btn-primary', onClick: runUpdate, disabled: updateInfo.updating },
+            updateInfo.updating ? h('span', { className: 'dshp-spinner' }) : null,
+            updateInfo.updating ? t('updating') : t('updateTo', { version: updateInfo.latest }))
           : updateInfo.autoRestart
-            ? h('button', { style: styles.btn, disabled: true }, t('restarting'))
-            : h('button', { style: styles.primary, onClick: restartPocket, disabled: updateInfo.restarting }, updateInfo.restarting ? t('restarting') : t('restartNow')),
+            ? h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-loading', disabled: true }, h('span', { className: 'dshp-spinner' }), t('restarting'))
+            : h('button', { type: 'button', className: 'dshp-btn dshp-btn-primary', onClick: restartPocket, disabled: updateInfo.restarting },
+              updateInfo.restarting ? h('span', { className: 'dshp-spinner' }) : null,
+              updateInfo.restarting ? t('restarting') : t('restartNow')),
       ),
       h('div', { style: styles.muted, marginTop: 4 },
         updateInfo.updating
@@ -265,17 +267,28 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
             ? h('div', { style: { marginTop: 6, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', lineHeight: 1.5 } },
               t('pin', { pin: status.accessToken }))
             : null,
-          h('button', { style: styles.btn, onClick: stopTunnel }, t('stopTunnel')),
+          h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost', style: { marginTop: 12 }, onClick: stopTunnel }, t('stopTunnel')),
         )
+        // 未开启：先说清楚点下去会发生什么（首次要下 20-50MB，等 1-2 分钟很正常），
+        // 再给按钮——否则这里只有一颗蓝色胶囊，点之前无从判断代价
         : h('div', null,
-          h('button', { style: { ...styles.primary, margin: '8px 0' }, onClick: startTunnel, disabled: busy || tunnelStarting }, busy ? t('starting') : t('startTunnel')),
+          h('div', { style: { marginTop: 6, fontSize: 12, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary,#6b7280)' } }, t('publicIntro')),
+          h('button', {
+            type: 'button',
+            className: busy || tunnelStarting ? 'dshp-btn dshp-btn-primary dshp-btn-loading' : 'dshp-btn dshp-btn-primary',
+            style: { marginTop: 12 },
+            onClick: startTunnel,
+            disabled: busy || tunnelStarting,
+          },
+          busy || tunnelStarting ? h('span', { className: 'dshp-spinner' }) : null,
+          busy || tunnelStarting ? t('starting') : t('startTunnel')),
           tunnelStarting
-            ? h('div', { style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)' } },
+            ? h('div', { style: { marginTop: 8, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', lineHeight: 1.5 } },
               tunnelPhase === 'downloading'
                 ? t('downloadingCloudflared', { seconds: elapsed(tunnelStateStarted) })
                 : t('connectingEdge', { seconds: elapsed(tunnelStateStarted) }) + (elapsed(tunnelStateStarted) > 30 ? t('slowHint') : ''))
             : tunnelPhase === 'error'
-              ? h('div', { style: { marginTop: 4, fontSize: 12, color: 'var(--dsw-alias-state-error-primary,#dc2626)' } },
+              ? h('div', { style: { marginTop: 8, fontSize: 12, color: 'var(--dsw-alias-state-error-primary,#dc2626)', lineHeight: 1.5 } },
                 t('tunnelFailed', { detail: tunnelStateDetail || t('unknownError') }))
               : null,
         ),
@@ -320,6 +333,8 @@ export function apply(ctx) {
   );
   // 外壳的导航图标按 section id 硬编码（未知 id 一律给设置齿轮），只能自己补一次
   installSettingsNavIcon(ctx, () => t('navLabel'));
+  // 按钮的 hover / focus-visible / disabled / 转圈都在这张表里（内联 style 写不出状态）
+  installTabStyles(ctx);
 }
 
 export { name, inject, redactStatus };

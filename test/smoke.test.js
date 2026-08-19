@@ -114,3 +114,25 @@ test('设置入口：导航行文案是 Pocket，图标补丁随 apply 安装', 
   assert.ok(src.includes('IconPhone16'), '页签标题行用同一个图标组件');
   assert.ok(!src.includes('IconShareOutline16'), '不再使用旧的分享图标');
 });
+
+test('设置页按钮：hover / focus-visible / disabled / loading 状态随样式表一起打包', async () => {
+  // 回归：这些状态曾经根本不存在——按钮用内联 style 写死，disabled 传了却没有任何
+  // 视觉变化（还留着 cursor:pointer），开启公网的一两分钟里按钮看着一直能再点。
+  // 内联 style 写不出伪类，所以状态必须留在样式表里；谁把按钮改回内联 style，这里就红。
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8');
+
+  assert.ok(src.includes('.dshp-btn:disabled'), 'disabled 有独立样式');
+  assert.ok(src.includes('cursor: default'), 'disabled 不再是 pointer');
+  assert.ok(src.includes('.dshp-btn:focus-visible'), '键盘焦点可见（无障碍）');
+  assert.ok(src.includes(':hover:not(:disabled)'), 'hover 排除 disabled');
+  assert.ok(src.includes('.dshp-btn-loading:disabled'), '进行中与不可用是两种视觉');
+  assert.ok(src.includes('@keyframes dshp-spin'), '进行中的转圈');
+  assert.ok(src.includes('prefers-reduced-motion'), '尊重「减少动态效果」');
+  // 前景色走 token，不硬编码 #fff（深色主题下白字会脏）
+  assert.ok(src.includes('--dsw-alias-label-primary-foreground'), '主按钮前景色用官方 token');
+  assert.ok(src.includes('--dsw-alias-button-primary-hover'), 'hover 用官方 token');
+  // 公网区块：点击前先给出代价说明（首次要下 20-50MB）
+  assert.ok(src.includes('publicIntro'), '未开启时有说明文案');
+  assert.ok(src.includes('installTabStyles(ctx)'), 'apply 里注入样式表');
+});

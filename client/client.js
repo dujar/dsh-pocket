@@ -88,6 +88,87 @@ function installSettingsNavIcon(ctx, getLabel) {
   }, "dsh-pocket: settings nav icon");
 }
 
+// client/tab-css.ts
+var TAG_ID = "dsh-pocket/settings-tab";
+var TAB_CSS = `
+.dshp-btn {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 22px;
+  border: none;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.22,1,.36,1), opacity .15s cubic-bezier(.22,1,.36,1);
+}
+.dshp-btn:disabled { opacity: .4; cursor: default; }
+/* \u300C\u8FDB\u884C\u4E2D\u300D\u4E0D\u7B49\u4E8E\u300C\u4E0D\u53EF\u7528\u300D\uFF1A\u771F disabled \u7528\u5B98\u65B9\u7684 .4\uFF0C\u8FDB\u884C\u4E2D\u7528 .7 + cursor:progress\uFF0C
+   \u5426\u5219\u767D\u5B57\u538B\u5728 40% \u7684\u54C1\u724C\u84DD\u4E0A\u51E0\u4E4E\u8BFB\u4E0D\u51FA\u6765\uFF0C\u800C\u8FD9\u6070\u6070\u662F\u6700\u9700\u8981\u8BFB\u6E05\u695A\u7684\u4E00\u5206\u949F\u3002 */
+.dshp-btn-loading:disabled { opacity: .7; cursor: progress; }
+.dshp-btn:focus-visible { box-shadow: 0 0 0 2px var(--dsw-alias-border-l3, #d1d5db); outline: none; }
+.dshp-btn-sm { height: 28px; padding: 0 12px; font-size: 12px; line-height: 18px; }
+
+.dshp-btn-primary {
+  background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary, #4f6ef7));
+  color: var(--dsw-alias-label-primary-foreground, #fff);
+}
+.dshp-btn-primary:hover:not(:disabled) {
+  background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary, #4f6ef7));
+}
+.dshp-btn-primary:active:not(:disabled) { transform: translateY(.5px); }
+
+.dshp-btn-ghost {
+  background: transparent;
+  border: 1px solid var(--dsw-alias-border-l2, #d1d5db);
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 400;
+}
+.dshp-btn-ghost:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover-solid, var(--dsw-alias-interactive-bg-hover, #f3f4f6));
+}
+
+/* \u8FDB\u884C\u4E2D\u7684\u6309\u94AE\u91CC\u653E\u4E00\u679A 12px \u8F6C\u5708\uFF1A\u6587\u6848\u6362\u6210\u300C\u5F00\u542F\u4E2D\u2026\u300D\u8FD8\u4E0D\u591F\uFF0C
+   \u7B49\u5F85\u671F\u6700\u957F 1-2 \u5206\u949F\uFF08\u9996\u6B21\u8981\u4E0B cloudflared\uFF09\uFF0C\u9700\u8981\u4E00\u4E2A\u4E00\u76F4\u5728\u52A8\u7684\u4FE1\u53F7\u3002 */
+.dshp-spinner {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  animation: dshp-spin .7s linear infinite;
+}
+@keyframes dshp-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dshp-btn { transition: none; }
+  .dshp-btn-primary:active:not(:disabled) { transform: none; }
+  .dshp-spinner { animation: none; opacity: .6; }
+}
+`;
+function installTabStyles(ctx) {
+  ctx.effect(() => {
+    if (typeof document === "undefined") return () => {
+    };
+    const selector = `style[data-plugin-css="${TAG_ID}"]`;
+    if (document.querySelector(selector) !== null) return () => {
+    };
+    const tag = document.createElement("style");
+    tag.dataset.plugin = "dsh-pocket";
+    tag.dataset.pluginCss = TAG_ID;
+    tag.textContent = TAB_CSS;
+    document.head.appendChild(tag);
+    return () => tag.remove();
+  }, "dsh-pocket: settings tab styles");
+}
+
 // client/api.js
 var POCKET_RPC_CHANNEL = "/dsh-pocket";
 var POCKET_ENDPOINTS = Object.freeze({
@@ -1368,9 +1449,10 @@ var zh2 = {
   lanHint: "\u624B\u673A\u8FDE\u63A5\u540C\u4E00 WiFi \u540E\u626B\u7801\u5373\u53EF\u6253\u5F00\uFF08\u9700\u8F93\u5165\u8BBF\u95EE\u5BC6\u7801\uFF09",
   proxyStarting: "\u4EE3\u7406\u672A\u5C31\u7EEA\u2026",
   publicTitle: "\u{1F310} \u516C\u7F51\uFF08\u4EBA\u5728\u5916\u9762\uFF09",
+  publicIntro: "\u751F\u6210\u516C\u7F51\u94FE\u63A5\uFF0C\u4EBA\u5728\u5916\u9762\u4E5F\u80FD\u8BBF\u95EE\uFF1B\u9996\u6B21\u5F00\u542F\u9700\u4E0B\u8F7D cloudflared\uFF08\u7EA6 20-50MB\uFF09",
   tunnelAnywhere: "\u4EFB\u4F55\u7F51\u7EDC\u626B\u7801\u5373\u7528\uFF08URL \u6BCF\u6B21\u91CD\u542F\u81EA\u52A8\u6362\u65B0\uFF09",
   pin: "\u{1F510} \u8BBF\u95EE\u5BC6\u7801\uFF1A{pin}\uFF08\u5C40\u57DF\u7F51\u4E0E\u516C\u7F51\u5747\u9700\u8F93\u5165\uFF1B\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u53D8\u65B0\uFF09",
-  stopTunnel: "\u5173\u95ED\u516C\u7F51",
+  stopTunnel: "\u5173\u95ED\u516C\u7F51\u8BBF\u95EE",
   startTunnel: "\u5F00\u542F\u516C\u7F51\u8BBF\u95EE",
   starting: "\u5F00\u542F\u4E2D\u2026",
   downloadingCloudflared: "\u23F3 \u4E0B\u8F7D cloudflared\uFF08\u9996\u6B21\u7EA6 20-50MB\uFF0C\u901A\u5E38 1-2 \u5206\u949F\uFF1B\u4E4B\u540E\u79D2\u5F00\uFF09\xB7 \u5DF2\u7B49\u5F85 {seconds} \u79D2",
@@ -1408,10 +1490,11 @@ var en2 = {
   lanHint: "Scan with a phone on the same Wi-Fi (PIN required)",
   proxyStarting: "Proxy starting\u2026",
   publicTitle: "\u{1F310} Anywhere (public)",
+  publicIntro: "Creates a public link you can use from any network; the first run downloads cloudflared (~20-50MB)",
   tunnelAnywhere: "Works from any network (URL rotates each restart)",
   pin: "\u{1F510} PIN: {pin} \u2014 required on LAN & public, rotates each tunnel start",
-  stopTunnel: "Stop",
-  startTunnel: "Enable anywhere",
+  stopTunnel: "Turn off",
+  startTunnel: "Enable public access",
   starting: "Starting\u2026",
   downloadingCloudflared: "\u23F3 Downloading cloudflared (first run ~20-50MB, usually 1-2 min; instant afterwards) \xB7 {seconds}s",
   connectingEdge: "\u23F3 Connecting to Cloudflare edge (usually 5-30s) \xB7 {seconds}s",
@@ -1429,10 +1512,7 @@ var styles = {
   block: { borderTop: "1px solid var(--dsw-alias-border-l2,#e5e7eb)", marginTop: 16, paddingTop: 16 },
   muted: { color: "var(--dsw-alias-label-tertiary,#8b93a1)", fontSize: 12, lineHeight: 1.5 },
   code: { fontFamily: "ui-monospace,Menlo,monospace", fontSize: 12, wordBreak: "break-all", margin: "6px 0 10px", color: "var(--dsw-alias-label-primary,inherit)" },
-  // 主按钮：官方 md 胶囊形（36px）
-  primary: { font: "inherit", cursor: "pointer", border: "none", background: "var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary,#4f6ef7))", color: "#fff", height: 36, padding: "0 16px", borderRadius: 999, fontSize: 13, fontWeight: 500, display: "inline-flex", alignItems: "center", justifyContent: "center" },
-  // 次级按钮：官方 outline/ghost 胶囊形
-  btn: { font: "inherit", cursor: "pointer", border: "1px solid var(--dsw-alias-button-ghost-active-border, var(--dsw-alias-border-l2,#d1d5db))", background: "var(--dsw-alias-bg-layer-1,#fff)", color: "var(--dsw-alias-label-primary,inherit)", height: 36, padding: "0 16px", borderRadius: 999, fontSize: 13, display: "inline-flex", alignItems: "center", justifyContent: "center" },
+  // 按钮的形状与 hover/focus/disabled 状态都在 client/tab-css.ts（内联 style 写不出状态）
   qr: { width: 220, height: 220, borderRadius: 10, border: "1px solid var(--dsw-alias-border-l2,#e5e7eb)", margin: "8px 0" },
   warn: { color: "var(--dsw-alias-state-warn-primary,#b45309)", fontSize: 12, lineHeight: 1.5 }
 };
@@ -1611,7 +1691,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         "div",
         { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
         (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("restarted")),
-        (0, import_react3.createElement)("button", { style: styles.btn, onClick: () => setRestartNotice(false) }, t("ok"))
+        (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: () => setRestartNotice(false) }, t("ok"))
       ),
       (0, import_react3.createElement)("div", { style: styles.muted, marginTop: 4, wordBreak: "break-all" }, t("restartedHint"))
     ) : null,
@@ -1628,7 +1708,17 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
           { style: { fontWeight: 600, fontSize: 13 } },
           updateInfo.updated ? t("updatedRestart", { version: updateInfo.current }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedRestarting", { version: updateInfo.latest }) : t("updated", { version: updateInfo.latest }) : t("updateAvailable", { version: updateInfo.latest })
         ),
-        updateInfo.result !== "ok" ? (0, import_react3.createElement)("button", { style: styles.primary, onClick: runUpdate, disabled: updateInfo.updating }, updateInfo.updating ? t("updating") : t("updateTo", { version: updateInfo.latest })) : updateInfo.autoRestart ? (0, import_react3.createElement)("button", { style: styles.btn, disabled: true }, t("restarting")) : (0, import_react3.createElement)("button", { style: styles.primary, onClick: restartPocket, disabled: updateInfo.restarting }, updateInfo.restarting ? t("restarting") : t("restartNow"))
+        updateInfo.result !== "ok" ? (0, import_react3.createElement)(
+          "button",
+          { type: "button", className: updateInfo.updating ? "dshp-btn dshp-btn-primary dshp-btn-loading" : "dshp-btn dshp-btn-primary", onClick: runUpdate, disabled: updateInfo.updating },
+          updateInfo.updating ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
+          updateInfo.updating ? t("updating") : t("updateTo", { version: updateInfo.latest })
+        ) : updateInfo.autoRestart ? (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-loading", disabled: true }, (0, import_react3.createElement)("span", { className: "dshp-spinner" }), t("restarting")) : (0, import_react3.createElement)(
+          "button",
+          { type: "button", className: "dshp-btn dshp-btn-primary", onClick: restartPocket, disabled: updateInfo.restarting },
+          updateInfo.restarting ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
+          updateInfo.restarting ? t("restarting") : t("restartNow")
+        )
       ),
       (0, import_react3.createElement)(
         "div",
@@ -1665,18 +1755,30 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
           { style: { marginTop: 6, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", lineHeight: 1.5 } },
           t("pin", { pin: status.accessToken })
         ) : null,
-        (0, import_react3.createElement)("button", { style: styles.btn, onClick: stopTunnel }, t("stopTunnel"))
+        (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost", style: { marginTop: 12 }, onClick: stopTunnel }, t("stopTunnel"))
       ) : (0, import_react3.createElement)(
         "div",
         null,
-        (0, import_react3.createElement)("button", { style: { ...styles.primary, margin: "8px 0" }, onClick: startTunnel, disabled: busy || tunnelStarting }, busy ? t("starting") : t("startTunnel")),
+        (0, import_react3.createElement)("div", { style: { marginTop: 6, fontSize: 12, lineHeight: 1.5, color: "var(--dsw-alias-label-secondary,#6b7280)" } }, t("publicIntro")),
+        (0, import_react3.createElement)(
+          "button",
+          {
+            type: "button",
+            className: busy || tunnelStarting ? "dshp-btn dshp-btn-primary dshp-btn-loading" : "dshp-btn dshp-btn-primary",
+            style: { marginTop: 12 },
+            onClick: startTunnel,
+            disabled: busy || tunnelStarting
+          },
+          busy || tunnelStarting ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
+          busy || tunnelStarting ? t("starting") : t("startTunnel")
+        ),
         tunnelStarting ? (0, import_react3.createElement)(
           "div",
-          { style: { marginTop: 4, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)" } },
+          { style: { marginTop: 8, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", lineHeight: 1.5 } },
           tunnelPhase === "downloading" ? t("downloadingCloudflared", { seconds: elapsed(tunnelStateStarted) }) : t("connectingEdge", { seconds: elapsed(tunnelStateStarted) }) + (elapsed(tunnelStateStarted) > 30 ? t("slowHint") : "")
         ) : tunnelPhase === "error" ? (0, import_react3.createElement)(
           "div",
-          { style: { marginTop: 4, fontSize: 12, color: "var(--dsw-alias-state-error-primary,#dc2626)" } },
+          { style: { marginTop: 8, fontSize: 12, color: "var(--dsw-alias-state-error-primary,#dc2626)", lineHeight: 1.5 } },
           t("tunnelFailed", { detail: tunnelStateDetail || t("unknownError") })
         ) : null
       )
@@ -1713,6 +1815,7 @@ function apply(ctx) {
     )
   );
   installSettingsNavIcon(ctx, () => t("navLabel"));
+  installTabStyles(ctx);
 }
 
     return module.exports;
