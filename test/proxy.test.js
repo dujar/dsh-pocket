@@ -626,6 +626,7 @@ test('登录页语言跟随 DSH 全局语言选择（未显式选择时跟浏览
     const zh = await get({});
     assert.equal(zh.status, 401);
     assert.ok(zh.body.includes('请输入 8 位数字密码'), '默认中文登录页');
+    assert.ok(zh.body.includes('此公网地址'), '隧道来源 → 文案说「公网地址」（port 自上游 e31f022）');
     assert.ok(zh.body.includes('<html lang="zh"'), 'html lang=zh');
 
     // 2) DSH 里没显式选语言 → 跟手机浏览器（Accept-Language）
@@ -662,4 +663,94 @@ test('advancedNoticeScript：注入 advanced 模式提示覆盖层（issue #19�
   assert.ok(advancedNoticeScript(translator('zh')).includes('手机访问暂不支持'), '中文文案');
   // 单引号必须转义，否则注入的 JS 字符串会被文案里的引号截断
   assert.ok(!/textContent='[^']*'[^;]*'/.test(advancedNoticeScript(translator('en'))), '文案里的引号不会破坏脚本');
+});
+
+test('两把密码：按 Host 选钥匙，但「要不要钥匙」只看来源（伪造 Host 不能免密）', async () => {
+  const http = await import('node:http');
+  const up = createServer((req, res) => { res.writeHead(200); res.end('ok'); });
+  await new Promise((r) => up.listen(0, '127.0.0.1', r));
+  const LAN_PIN = '11112222';
+  const PUB_PIN = '33334444';
+  const askedFor = [];
+  const proxy = await createPocketProxy({
+    port: 0, host: '127.0.0.1',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: {
+      getToken: (host) => {
+        askedFor.push(host);
+        return /trycloudflare\.com$/i.test(String(host ?? '').split(':')[0]) ? PUB_PIN : LAN_PIN;
+      },
+    },
+  });
+  const login = (host, pin) => new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1', port: proxy.port, path: '/pocket-login', method: 'POST',
+      headers: { Host: host, 'Content-Type': 'application/x-www-form-urlencoded' },
+    }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    req.on('error', reject);
+    req.write('token=' + pin);
+    req.end();
+  });
+  try {
+    // 隧道 Host 认公网密码，局域网 Host 认局域网密码
+    assert.equal(await login('abc.trycloudflare.com', PUB_PIN), 302, '公网 Host + 公网密码 → 通过');
+    // 拿错那把钥匙一样进不去
+    assert.equal(await login('abc.trycloudflare.com', LAN_PIN), 401, '公网 Host + 局域网密码 → 拒绝');
+    // 选钥匙确实是按 Host 来的：代理把请求的 Host 原样交给 getToken
+    assert.ok(askedFor.includes('abc.trycloudflare.com'), 'getToken 收到的是请求的 Host');
+    // 注：无法在 loopback 上模拟「局域网来源」——本机来源本来就免密（闸门按 TCP
+    // 源地址判定），真实局域网来源的路径由 service.test.js 里那条走本机 LAN IP 的用例覆盖
+    // 关键不变量：Host 只决定「校验哪把」，绝不决定「要不要校验」——
+    // 随便伪造一个白名单内的 Host 也拿不到免密通行
+    const noPin = await new Promise((resolve, reject) => {
+      const req = http.request({
+        host: '127.0.0.1', port: proxy.port, path: '/api/x',
+        headers: { Host: 'abc.trycloudflare.com', Accept: 'application/json' },
+      }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(noPin, 401, '伪造 Host 不能免密');
+  } finally {
+    await proxy.close();
+    await new Promise((r) => up.close(r));
+  }
+});
+
+test('登录页文案区分局域网/公网来源（port 自上游 e31f022）', async () => {
+  const http = await import('node:http');
+  const up = createServer((req, res) => { res.writeHead(200); res.end('ok'); });
+  await new Promise((r) => up.listen(0, '127.0.0.1', r));
+  const proxy = await createPocketProxy({
+    port: 0, host: '127.0.0.1',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: { getToken: () => '12345678' },
+    getLocale: () => 'en',
+  });
+  const get = (host) => new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1', port: proxy.port, path: '/',
+      headers: { Host: host, Accept: 'text/html' },
+    }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => resolve(body));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  try {
+    assert.match(await get('abc.trycloudflare.com'), /This public address/, '隧道来源 → public');
+    // 局域网那一支拿不到 HTTP 断言：从 loopback 发起的请求本来就免密，
+    // 真正的局域网来源要走本机 LAN IP（service.test.js 里那条用例）。这里改为
+    // 直接钉住两种语言下两句文案确实不同，避免哪天被合并成一句。
+    const { TEXT } = await import('../lib/locale.mjs');
+    for (const lang of ['zh', 'en']) {
+      assert.notEqual(TEXT[lang].loginHintLan, TEXT[lang].loginHintPublic, `${lang}: 局域网/公网文案不同`);
+      assert.ok(TEXT[lang].loginHintLan && TEXT[lang].loginHintPublic, `${lang}: 两句都有`);
+    }
+  } finally {
+    await proxy.close();
+    await new Promise((r) => up.close(r));
+  }
 });

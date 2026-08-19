@@ -6,6 +6,7 @@ export const POCKET_ENDPOINTS = Object.freeze({
   tunnelStart: 'tunnel.start',
   tunnelStop: 'tunnel.stop',
   version: 'pocket.version',
+  lanTokenRefresh: 'token.lanRefresh',
   update: 'pocket.update',
   restart: 'pocket.restart',
 });

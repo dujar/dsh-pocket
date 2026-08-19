@@ -210,6 +210,7 @@ var POCKET_ENDPOINTS = Object.freeze({
   tunnelStart: "tunnel.start",
   tunnelStop: "tunnel.stop",
   version: "pocket.version",
+  lanTokenRefresh: "token.lanRefresh",
   update: "pocket.update",
   restart: "pocket.restart"
 });
@@ -1479,8 +1480,11 @@ var zh2 = {
   updatedManualDetail: "\u2705 \u5DF2\u66F4\u65B0\uFF0C\u91CD\u542F dsh web \u751F\u6548",
   updateFailed: "\u274C \u5931\u8D25\uFF1A{message}\uFF08\u624B\u52A8\u66F4\u65B0\uFF1Adsh plugin --profile web update dsh-pocket --latest -w\uFF09",
   currentToLatest: "\u5F53\u524D v{current} \u2192 \u6700\u65B0 v{latest}",
-  pinLabel: "\u{1F510} \u8BBF\u95EE\u5BC6\u7801",
-  pinScope: "\u624B\u673A\u6253\u5F00\u94FE\u63A5\u65F6\u8981\u8F93\u5B83\uFF08\u5C40\u57DF\u7F51\u3001\u516C\u7F51\u90FD\u8981\uFF09\uFF1B\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u4F1A\u81EA\u52A8\u6362\u65B0",
+  pinLabel: "\u{1F510} \u5C40\u57DF\u7F51\u5BC6\u7801",
+  pinScope: "\u624B\u673A\u5728\u540C\u4E00 WiFi \u4E0B\u6253\u5F00\u94FE\u63A5\u65F6\u8981\u8F93\u5B83\uFF1B\u4E00\u76F4\u6709\u6548\uFF0C\u70B9\u300C\u5237\u65B0\u300D\u624D\u6362",
+  refresh: "\u5237\u65B0",
+  publicPinLabel: "\u{1F510} \u516C\u7F51\u5BC6\u7801",
+  publicPinScope: "\u516C\u7F51\u94FE\u63A5\u5355\u72EC\u4E00\u628A\u5BC6\u7801\uFF0C\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u81EA\u52A8\u6362\u65B0\uFF08\u4E0E\u5C40\u57DF\u7F51\u5BC6\u7801\u4E92\u4E0D\u5F71\u54CD\uFF09",
   copy: "\u590D\u5236",
   copied: "\u5DF2\u590D\u5236",
   lanTitle: "\u{1F4F6} \u5C40\u57DF\u7F51\uFF08\u540C\u4E00 WiFi\uFF09",
@@ -1523,8 +1527,11 @@ var en2 = {
   updatedManualDetail: "\u2705 Updated \u2014 restart dsh web to apply",
   updateFailed: "\u274C Failed: {message} (manual: dsh plugin --profile web update dsh-pocket --latest -w)",
   currentToLatest: "Current v{current} \u2192 Latest v{latest}",
-  pinLabel: "\u{1F510} Access PIN",
-  pinScope: "Entered on the phone when it opens the link \u2014 LAN and public alike; rotates each time you start the tunnel",
+  pinLabel: "\u{1F510} LAN PIN",
+  pinScope: "Entered on the phone when it opens the link over Wi-Fi; stays valid until you refresh it",
+  refresh: "Refresh",
+  publicPinLabel: "\u{1F510} Public PIN",
+  publicPinScope: "The public link has its own PIN, re-rolled every time you start the tunnel (the LAN PIN is untouched)",
   copy: "Copy",
   copied: "Copied",
   lanTitle: "\u{1F4F6} LAN (same Wi-Fi)",
@@ -1660,6 +1667,14 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       clearInterval(t2);
     };
   }, [isDesktop]);
+  const refreshLanPin = async () => {
+    try {
+      const r = await call(POCKET_ENDPOINTS.lanTokenRefresh, {});
+      setStatus((s) => ({ ...s, lanToken: r.lanToken }));
+    } catch (err) {
+      setError(err?.message ?? String(err));
+    }
+  };
   const restartPocket = async () => {
     setUpdateInfo((u) => ({ ...u, restarting: true, startedAt: Date.now() }));
     try {
@@ -1793,15 +1808,21 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     // 访问密码：局域网与公网共用同一个，所以放在两个区块之前统一展示。
     // 回归防线：v1.8 起局域网也要密码，而这里以前只在「公网已开启」时才渲染，
     // 于是默认状态下手机被要求输一个界面上根本没出现过的密码。
-    status?.accessToken ? (0, import_react3.createElement)(
+    status?.lanToken ? (0, import_react3.createElement)(
       "div",
       { style: styles.block },
       (0, import_react3.createElement)(
         "div",
         { className: "dshp-pin-row" },
         (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13, flex: "none" } }, t("pinLabel")),
-        (0, import_react3.createElement)("span", { className: "dshp-pin" }, String(status.accessToken).replace(/(\d{4})(\d{4})/, "$1 $2")),
-        (0, import_react3.createElement)(CopyButton, { text: status.accessToken, t })
+        (0, import_react3.createElement)("span", { className: "dshp-pin" }, String(status.lanToken).replace(/(\d{4})(\d{4})/, "$1 $2")),
+        (0, import_react3.createElement)(CopyButton, { text: status.lanToken, t }),
+        (0, import_react3.createElement)("button", {
+          type: "button",
+          className: "dshp-btn dshp-btn-ghost dshp-btn-sm",
+          style: { flex: "none" },
+          onClick: refreshLanPin
+        }, t("refresh"))
       ),
       (0, import_react3.createElement)("div", { style: { ...styles.muted, marginTop: 6 } }, t("pinScope"))
     ) : null,
@@ -1828,6 +1849,14 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         null,
         (0, import_react3.createElement)("img", { src: status.tunnelQr, alt: "Tunnel QR", style: styles.qr }),
         (0, import_react3.createElement)(UrlRow, { url: tunnelUrl, t }),
+        status.accessToken ? (0, import_react3.createElement)(
+          "div",
+          { className: "dshp-pin-row", style: { marginBottom: 8 } },
+          (0, import_react3.createElement)("span", { style: { fontWeight: 600, fontSize: 13, flex: "none" } }, t("publicPinLabel")),
+          (0, import_react3.createElement)("span", { className: "dshp-pin" }, String(status.accessToken).replace(/(\d{4})(\d{4})/, "$1 $2")),
+          (0, import_react3.createElement)(CopyButton, { text: status.accessToken, t })
+        ) : null,
+        (0, import_react3.createElement)("div", { style: styles.muted }, t("publicPinScope")),
         (0, import_react3.createElement)("div", { style: styles.muted }, t("tunnelAnywhere")),
         (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost", style: { marginTop: 12 }, onClick: stopTunnel }, t("stopTunnel"))
       ) : (0, import_react3.createElement)(

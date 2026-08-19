@@ -148,6 +148,16 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   }, [isDesktop]);
 
   // 重启宿主（更新生效必需：刷新页面不会重载服务端代码）
+  // 刷新局域网密码（旧密码与已登录会话立即作废）
+  const refreshLanPin = async () => {
+    try {
+      const r = await call(POCKET_ENDPOINTS.lanTokenRefresh, {});
+      setStatus((s) => ({ ...s, lanToken: r.lanToken }));
+    } catch (err) {
+      setError(err?.message ?? String(err));
+    }
+  };
+
   const restartPocket = async () => {
     setUpdateInfo((u) => ({ ...u, restarting: true, startedAt: Date.now() }));
     try {
@@ -272,12 +282,18 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     // 访问密码：局域网与公网共用同一个，所以放在两个区块之前统一展示。
     // 回归防线：v1.8 起局域网也要密码，而这里以前只在「公网已开启」时才渲染，
     // 于是默认状态下手机被要求输一个界面上根本没出现过的密码。
-    status?.accessToken
+    status?.lanToken
       ? h('div', { style: styles.block },
         h('div', { className: 'dshp-pin-row' },
           h('div', { style: { fontWeight: 600, fontSize: 13, flex: 'none' } }, t('pinLabel')),
-          h('span', { className: 'dshp-pin' }, String(status.accessToken).replace(/(\d{4})(\d{4})/, '$1 $2')),
-          h(CopyButton, { text: status.accessToken, t }),
+          h('span', { className: 'dshp-pin' }, String(status.lanToken).replace(/(\d{4})(\d{4})/, '$1 $2')),
+          h(CopyButton, { text: status.lanToken, t }),
+          h('button', {
+            type: 'button',
+            className: 'dshp-btn dshp-btn-ghost dshp-btn-sm',
+            style: { flex: 'none' },
+            onClick: refreshLanPin,
+          }, t('refresh')),
         ),
         h('div', { style: { ...styles.muted, marginTop: 6 } }, t('pinScope')),
       )
@@ -302,6 +318,14 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         ? h('div', null,
           h('img', { src: status.tunnelQr, alt: 'Tunnel QR', style: styles.qr }),
           h(UrlRow, { url: tunnelUrl, t }),
+          status.accessToken
+            ? h('div', { className: 'dshp-pin-row', style: { marginBottom: 8 } },
+              h('span', { style: { fontWeight: 600, fontSize: 13, flex: 'none' } }, t('publicPinLabel')),
+              h('span', { className: 'dshp-pin' }, String(status.accessToken).replace(/(\d{4})(\d{4})/, '$1 $2')),
+              h(CopyButton, { text: status.accessToken, t }),
+            )
+            : null,
+          h('div', { style: styles.muted }, t('publicPinScope')),
           h('div', { style: styles.muted }, t('tunnelAnywhere')),
           h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost', style: { marginTop: 12 }, onClick: stopTunnel }, t('stopTunnel')),
         )

@@ -761,3 +761,82 @@ test('resolveCloudflared：缓存里的坏二进制自动删除并重下（不�
     await fsp.rm(emptyDir, { recursive: true, force: true });
   }
 });
+
+test('局域网密码与公网密码分开（issue #18，port 自上游）：各自独立、刷新只动局域网', async () => {
+  const fsp = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const home = await fsp.mkdtemp(path.join(os.tmpdir(), 'dshp-pins-'));
+  const origHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  try {
+    const internals = stubInternals();
+    const service = createPocketService({ dshPort: 3080, port: 3081, internals });
+    const conn = fakeCtxConnection();
+    const mod = await import('../lib/index.js');
+    // apply 把两把密码接到 RPC 上（这里只验证 RPC 面，不启动真实代理）
+    mod.apply({ logger: () => ({ error() {}, info() {}, warn() {} }), webServer: { port: 3080 }, connection: conn, on: () => () => {}, effect: () => {} },
+      {}, { service, home, restartNotice: async () => null });
+
+    const s1 = (await conn.handler(POCKET_ENDPOINTS.status, {})).value;
+    assert.match(String(s1.lanToken), /^\d{8}$/, '局域网密码是 8 位数字');
+    assert.match(String(s1.accessToken), /^\d{8}$/, '公网密码是 8 位数字');
+    assert.notEqual(s1.lanToken, s1.accessToken, '两把密码互不相同');
+
+    // 落盘到两个文件，权限 0600
+    const lanFile = path.join(home, 'dsh-pocket', 'token-lan');
+    const pubFile = path.join(home, 'dsh-pocket', 'token');
+    assert.equal((await fsp.readFile(lanFile, 'utf8')).trim(), s1.lanToken);
+    assert.equal((await fsp.readFile(pubFile, 'utf8')).trim(), s1.accessToken);
+    assert.equal((await fsp.stat(lanFile)).mode & 0o777, 0o600, '局域网密码文件 0600');
+
+    // 刷新只换局域网那一把
+    const refreshed = (await conn.handler(POCKET_ENDPOINTS.lanTokenRefresh, {})).value;
+    assert.match(String(refreshed.lanToken), /^\d{8}$/);
+    assert.notEqual(refreshed.lanToken, s1.lanToken, '刷新后局域网密码变了');
+    const s2 = (await conn.handler(POCKET_ENDPOINTS.status, {})).value;
+    assert.equal(s2.lanToken, refreshed.lanToken, 'status 跟着更新');
+    assert.equal(s2.accessToken, s1.accessToken, '公网密码不受影响（这正是分开的意义）');
+
+    await service.dispose();
+  } finally {
+    if (origHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = origHome;
+    await fsp.rm(home, { recursive: true, force: true });
+  }
+});
+
+test('日志跟随语言：DSH 显式选择 > 系统 locale > zh', async () => {
+  const { logT, setLogLocaleProvider, localeFromEnv } = await import('../lib/locale.mjs');
+  try {
+    // 1) 没接 DSH 偏好 → 跟系统 locale（CLI 就是这条路径）
+    setLogLocaleProvider(null);
+    assert.match(logT({ LANG: 'en_US.UTF-8' })('logProxyReady', { port: 3081 }), /LAN proxy ready on port 3081/);
+    assert.match(logT({ LANG: 'zh_CN.UTF-8' })('logProxyReady', { port: 3081 }), /局域网代理已就绪，端口 3081/);
+    assert.equal(localeFromEnv({ LANG: 'C' }), null, 'C/POSIX 不算语言选择');
+    assert.equal(localeFromEnv({ LC_ALL: 'en_GB.UTF-8', LANG: 'zh_CN.UTF-8' }), 'en', 'LC_ALL 优先于 LANG');
+
+    // 2) 接上 DSH 偏好 → 压过系统 locale（插件里 apply 会接）
+    setLogLocaleProvider(() => 'zh');
+    assert.match(logT({ LANG: 'en_US.UTF-8' })('logProxyReady', { port: 1 }), /局域网代理已就绪/, 'DSH 选择优先');
+
+    // 3) provider 抛错也不能把日志打崩
+    setLogLocaleProvider(() => { throw new Error('settings gone'); });
+    assert.match(logT({ LANG: 'en_US.UTF-8' })('logProxyReady', { port: 1 }), /LAN proxy ready/, '抛错 → 退回系统 locale');
+  } finally {
+    setLogLocaleProvider(null);
+  }
+});
+
+test('日志词典：zh 与 en 键集合一致（漏翻会在终端里露出 key）', async () => {
+  const { TEXT } = await import('../lib/locale.mjs');
+  const zhKeys = Object.keys(TEXT.zh).sort();
+  const enKeys = Object.keys(TEXT.en).sort();
+  assert.deepEqual(enKeys, zhKeys, '两份词典逐键对齐');
+  for (const k of zhKeys) {
+    assert.ok(String(TEXT.zh[k]).trim(), `zh.${k} 非空`);
+    assert.ok(String(TEXT.en[k]).trim(), `en.${k} 非空`);
+    // 占位符必须两边一致，否则一种语言会漏掉变量
+    const ph = (v) => (String(v).match(/\{\w+\}/g) ?? []).sort().join(',');
+    assert.equal(ph(TEXT.en[k]), ph(TEXT.zh[k]), `${k} 的占位符两边一致`);
+  }
+});

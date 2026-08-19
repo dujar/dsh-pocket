@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { createPocketProxy } from '../lib/proxy.mjs';
 import { startQuickTunnel } from '../lib/tunnel.mjs';
 import { readOrCreatePin } from '../lib/auth.mjs';
+import { logT } from '../lib/locale.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -41,20 +42,8 @@ function pinFile() {
 }
 
 function printHelp() {
-  console.log(`dsh-pocket — 手机访问电脑上的 DeepSeek Harness
-
-用法：
-  dsh-pocket              局域网模式（手机同一 WiFi，需访问密码）
-  dsh-pocket --public     公网模式（cloudflared 隧道，人在外面）
-  dsh-pocket --port 3081  自定义代理端口
-  dsh-pocket --no-pin     关闭访问密码（⚠️ 仅限完全可信的网络）
-  dsh-pocket --help       帮助
-
-前提：dsh web 已在 127.0.0.1:3080 运行（npx @deepseek-ai/dsh web）。
-
-安全提醒：dsh web 能执行代码。默认启用 8 位访问密码（本机浏览器免密码）；
-用 --no-pin 关闭验证会把局域网/公网完全敞开，请只在可信网络这样做。
-`);
+  // 语言跟系统 locale（LANG/LC_ALL）走：CLI 里没有 DSH 设置可读
+  console.log(logT()('cliHelp'));
 }
 
 function lanIPv4() {
@@ -77,7 +66,7 @@ function printQr(url, label) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
 
-  console.log('🚀 dsh-pocket 启动中…');
+  console.log(logT()('cliStarting'));
   // 访问密码：默认启用（readOrCreatePin 会生成/读取并收紧文件权限为 0600）
   const pin = args.pin ? readOrCreatePin(pinFile()) : null;
   const { port, close } = await createPocketProxy({
@@ -85,23 +74,23 @@ async function main() {
     ...(pin ? { auth: { getToken: () => pin } } : {}),
   });
   if (pin) {
-    console.log(`🔐 访问密码：${pin}（本机浏览器免密码；手机/公网访问需输入）`);
+    console.log(logT()('cliPin', { pin }));
   } else {
-    console.log('⚠️  已用 --no-pin 关闭访问密码：任何能连到该端口的客户端都可无验证使用');
+    console.log(logT()('cliNoPin'));
   }
 
   const lan = lanIPv4();
   if (lan) {
-    printQr(`http://${lan}:${port}`, '📶 局域网访问（手机连同一 WiFi）：');
+    printQr(`http://${lan}:${port}`, logT()('cliLanLabel'));
   } else {
-    console.log('⚠️  未检测到局域网 IP，跳过局域网二维码');
+    console.log(logT()('cliNoLan'));
   }
 
   // Ctrl+C / kill：停隧道 → 关代理 → 真正退出（修复：之前只停隧道不退出进程）
   const controller = new AbortController();
   let tunnel = null;
   const shutdown = async () => {
-    console.log('\n👋 dsh-pocket 已退出 | bye');
+    console.log(logT()('cliBye'));
     controller.abort();
     tunnel?.kill();
     await close().catch(() => {});
@@ -111,23 +100,23 @@ async function main() {
   process.on('SIGTERM', () => void shutdown());
 
   if (args.public) {
-    console.log('🌐 正在建立公网隧道（cloudflared）…');
+    console.log(logT()('cliTunnelStarting'));
     try {
       tunnel = await startQuickTunnel({ port, signal: controller.signal });
-      printQr(tunnel.url, '🌐 公网访问（人在外面也能用）：');
-      console.log('   隧道会持续运行；Ctrl+C 退出（下次启动会换新 URL）');
+      printQr(tunnel.url, logT()('cliTunnelLabel'));
+      console.log(logT()('cliTunnelNote'));
     } catch (err) {
-      console.error(`❌ 公网隧道失败：${err.message}（局域网二维码仍可用）`);
+      console.error(logT()('cliTunnelFailed', { error: err.message }));
     }
   } else {
-    console.log(`   （加 --public 开启公网隧道）`);
+    console.log(logT()('cliPublicHint'));
   }
 
-  console.log(`✅ dsh-pocket 已就绪：手机扫码上面的二维码，看到的界面与电脑完全一致、实时同步。\n   按 Ctrl+C 停止。`);
+  console.log(logT()('cliReady'));
   await new Promise(() => {});
 }
 
 main().catch((err) => {
-  console.error(`❌ dsh-pocket: ${err?.message ?? err}`);
+  console.error(logT()('cliFatal', { error: err?.message ?? err }));
   process.exit(1);
 });
