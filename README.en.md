@@ -96,6 +96,11 @@ On the same page click "**Enable anywhere**" → wait for the tunnel (first run 
 - The PIN lives in `$DSH_HOME/dsh-pocket/token` (mode 0600) and is re-rolled by restarting the public tunnel.
 - Note: while the proxy runs, **any web page you browse** can send requests to the proxy (same-origin protection is enforced by the proxy itself, see above) — avoid using DSH for sensitive work on untrusted networks.
 
+## 💻 DSH Desktop
+
+- In the desktop app, **QR screen-mirroring works**; **update/restart are managed by the desktop app** (auto-disabled here).
+- ⚠️ The desktop **advanced mode** doesn't support phone access yet (it disables the web layout; the phone gets no layout service → blank screen). Switch back to **compatibility** mode and restart; phones opening an advanced-mode page will see a clear notice overlay.
+
 ## 🩹 Troubleshooting (traps users step on)
 
 | Symptom | Cause & fix |

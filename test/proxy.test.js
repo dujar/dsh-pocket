@@ -648,3 +648,18 @@ test('登录页语言跟随 DSH 全局语言选择（未显式选择时跟浏览
     await new Promise((r) => up.close(r));
   }
 });
+
+test('advancedNoticeScript：注入 advanced 模式提示覆盖层（issue #19）', async () => {
+  const { advancedNoticeScript } = await import('../lib/proxy.mjs');
+  const { translator } = await import('../lib/locale.mjs');
+  const s = advancedNoticeScript();
+  assert.ok(s.includes('dsh-pocket-advanced-notice'), '有标记');
+  assert.ok(s.includes('advanced'), '提示 advanced');
+  assert.ok(s.includes('compatibility'), '提示切回 compatibility');
+  assert.ok(s.includes('position:fixed'), '固定覆盖层（白屏也能看到）');
+  // 文案跟随语言（上游版本是写死的双语串）
+  assert.ok(advancedNoticeScript(translator('en')).includes('phone access is not supported'), '英文文案');
+  assert.ok(advancedNoticeScript(translator('zh')).includes('手机访问暂不支持'), '中文文案');
+  // 单引号必须转义，否则注入的 JS 字符串会被文案里的引号截断
+  assert.ok(!/textContent='[^']*'[^;]*'/.test(advancedNoticeScript(translator('en'))), '文案里的引号不会破坏脚本');
+});
