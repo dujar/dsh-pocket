@@ -20,11 +20,11 @@ function maskedTextFrame(text) {
   return Buffer.concat([header, mask, masked]);
 }
 
-/** 假上游：记录收到的 Host/Origin，回显请求路径。 */
+/** 假上游：记录收到的 Host/Origin/Referer，回显请求路径。 */
 async function fakeUpstream() {
   const seen = [];
   const server = createServer((req, res) => {
-    seen.push({ host: req.headers.host, origin: req.headers.origin, path: req.url });
+    seen.push({ host: req.headers.host, origin: req.headers.origin, referer: req.headers.referer, path: req.url });
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end(`path=${req.url}`);
   });
@@ -49,6 +49,35 @@ test('HTTP：Host/Origin 被改写成 loopback 权威，响应原样返回', asy
     assert.equal(await res.text(), 'path=/api/hello');
     assert.equal(up.seen[0].host, `127.0.0.1:${up.port}`, 'Host 已改写为 loopback 权威');
     assert.equal(up.seen[0].origin, `http://127.0.0.1:${up.port}`, 'Origin 已改写');
+  } finally {
+    await proxy.close();
+    await new Promise((r) => up.server.close(r));
+  }
+});
+
+test('HTTP：Referer 也被改写成 loopback 权威（保留路径）', async () => {
+  // 插件的同源栅栏（如 dsh-job-cv 的 isTrustedRequest）拿 Referer 的 host 跟 Host 头比对；
+  // 只改 Origin 会留下错配，手机上每个插件路由都 403 untrusted request。
+  const up = await fakeUpstream();
+  const proxy = await createPocketProxy({ port: 0, host: '127.0.0.1', upstream: { host: '127.0.0.1', port: up.port } });
+  try {
+    const res = await fetch(`http://127.0.0.1:${proxy.port}/jobcv/history?sessionId=x`, {
+      headers: { Host: 'abc.trycloudflare.com', Referer: 'https://abc.trycloudflare.com/chat?tab=cv' },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(up.seen[0].referer, `http://127.0.0.1:${up.port}/chat?tab=cv`, 'Referer 权威已改写、路径保留');
+  } finally {
+    await proxy.close();
+    await new Promise((r) => up.server.close(r));
+  }
+});
+
+test('HTTP：解析不了的 Referer 被摘掉，而不是原样转发', async () => {
+  const up = await fakeUpstream();
+  const proxy = await createPocketProxy({ port: 0, host: '127.0.0.1', upstream: { host: '127.0.0.1', port: up.port } });
+  try {
+    await fetch(`http://127.0.0.1:${proxy.port}/api/hello`, { headers: { Referer: 'not-a-url' } });
+    assert.equal(up.seen[0].referer, undefined, '坏 Referer 不转发给上游');
   } finally {
     await proxy.close();
     await new Promise((r) => up.server.close(r));

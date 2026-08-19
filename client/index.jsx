@@ -71,6 +71,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const [restartNotice, setRestartNotice] = useState(false); // 重启后提示
   const [updateInfo, setUpdateInfo] = useState(null); // { current, latest, updating, result, startedAt } | null
   const [isDesktop, setIsDesktop] = useState(false); // DSH Desktop（Electron）环境：更新/重启由桌面版管理
+  const [linked, setLinked] = useState(false); // 从本地工作副本（link: 的 checkout）运行：一键更新会顶掉软链
   const [now, setNow] = useState(Date.now()); // 每秒 tick，驱动倒计时
 
   // 进行中操作的「已等待 X 秒」倒计时
@@ -131,6 +132,8 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     const check = async () => {
       try {
         const v = await call(POCKET_ENDPOINTS.version, {});
+        if (!alive) return;
+        setLinked(v.linked === true);
         const meta = await (await fetch('https://registry.npmjs.org/dsh-pocket/latest', { cache: 'no-store' })).json();
         if (!alive) return;
         const latest = typeof meta?.version === 'string' ? meta.version : null;
@@ -253,12 +256,22 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     !isDesktop && updateInfo ? h('div', { style: { ...styles.block, borderLeft: '4px solid var(--dsw-alias-state-warn-primary,#b45309)', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2,#f3f4f6)', padding: '10px 12px' } },
       h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
         h('div', { style: { fontWeight: 600, fontSize: 13 } },
-          updateInfo.updated
+          linked && updateInfo.result !== 'ok' && !updateInfo.updated
+            ? t('upstreamAvailable', { version: updateInfo.latest })
+            : updateInfo.updated
             ? t('updatedRestart', { version: updateInfo.current })
             : updateInfo.result === 'ok'
               ? (updateInfo.autoRestart ? t('updatedRestarting', { version: updateInfo.latest }) : t('updated', { version: updateInfo.latest }))
               : t('updateAvailable', { version: updateInfo.latest })),
-        updateInfo.result !== 'ok'
+        linked
+          // 工作副本：一键更新会把软链换成 npm 包（本地改动全没），只给「看看改了什么」
+          ? h('a', {
+            href: `https://github.com/shaobeichen/dsh-pocket/compare/v${updateInfo.current}...v${updateInfo.latest}`,
+            target: '_blank',
+            rel: 'noreferrer',
+            style: { fontSize: 12, color: 'var(--dsw-alias-brand-primary,#4f6ef7)', textDecoration: 'underline', flex: 'none' },
+          }, t('upstreamCompare'))
+          : updateInfo.result !== 'ok'
           ? h('button', { type: 'button', className: updateInfo.updating ? 'dshp-btn dshp-btn-primary dshp-btn-loading' : 'dshp-btn dshp-btn-primary', onClick: runUpdate, disabled: updateInfo.updating },
             updateInfo.updating ? h('span', { className: 'dshp-spinner' }) : null,
             updateInfo.updating ? t('updating') : t('updateTo', { version: updateInfo.latest }))
@@ -269,7 +282,9 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
               updateInfo.restarting ? t('restarting') : t('restartNow')),
       ),
       h('div', { style: styles.muted, marginTop: 4 },
-        updateInfo.updating
+        linked
+          ? t('upstreamLinked')
+          : updateInfo.updating
           ? t('updatingDetail', { seconds: elapsed(updateInfo.startedAt) })
         : updateInfo.restarting
           ? t('restartingDetail', { seconds: elapsed(updateInfo.startedAt) })

@@ -1470,6 +1470,9 @@ var zh2 = {
   updatedRestarting: "\u2705 \u5DF2\u66F4\u65B0 v{version}\uFF0C\u6B63\u5728\u81EA\u52A8\u91CD\u542F\u2026",
   updated: "\u2705 \u5DF2\u66F4\u65B0 v{version}",
   updateAvailable: "\u{1F4E6} \u65B0\u7248\u672C v{version}",
+  upstreamAvailable: "\u{1F4E6} \u4E0A\u6E38\u53D1\u5E03\u4E86 v{version}",
+  upstreamLinked: "\u672C\u63D2\u4EF6\u6B63\u4ECE\u672C\u5730\u5DE5\u4F5C\u526F\u672C\u8FD0\u884C\uFF0C\u4E0D\u80FD\u4E00\u952E\u66F4\u65B0\uFF08\u4F1A\u9876\u6389\u8F6F\u94FE\u3001\u4E22\u6389\u672C\u5730\u6539\u52A8\uFF09\u3002\u5230\u4ED3\u5E93\u91CC\u6311\u8981\u5408\u7684\u4E1C\u897F\uFF0C\u7136\u540E\u91CD\u542F dsh web\u3002",
+  upstreamCompare: "\u770B\u770B\u4E0A\u6E38\u6539\u4E86\u4EC0\u4E48 \u2192",
   updating: "\u66F4\u65B0\u4E2D\u2026",
   updateTo: "\u66F4\u65B0\u5230 v{version}",
   restarting: "\u6B63\u5728\u91CD\u542F\u751F\u6548\u2026",
@@ -1517,6 +1520,9 @@ var en2 = {
   updatedRestarting: "\u2705 Updated to v{version}, restarting\u2026",
   updated: "\u2705 Updated to v{version}",
   updateAvailable: "\u{1F4E6} Update available: v{version}",
+  upstreamAvailable: "\u{1F4E6} Upstream released v{version}",
+  upstreamLinked: "This plugin runs from your local working copy, so one-click update is off (it would replace the symlink and discard local work). Port what you want in the repo, then restart dsh web.",
+  upstreamCompare: "See what changed upstream \u2192",
   updating: "Updating\u2026",
   updateTo: "Update to v{version}",
   restarting: "Restarting\u2026",
@@ -1599,6 +1605,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const [restartNotice, setRestartNotice] = (0, import_react3.useState)(false);
   const [updateInfo, setUpdateInfo] = (0, import_react3.useState)(null);
   const [isDesktop, setIsDesktop] = (0, import_react3.useState)(false);
+  const [linked, setLinked] = (0, import_react3.useState)(false);
   const [now, setNow] = (0, import_react3.useState)(Date.now());
   (0, import_react3.useEffect)(() => {
     const t2 = setInterval(() => setNow(Date.now()), 1e3);
@@ -1649,6 +1656,8 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     const check = async () => {
       try {
         const v = await call(POCKET_ENDPOINTS.version, {});
+        if (!alive) return;
+        setLinked(v.linked === true);
         const meta = await (await fetch("https://registry.npmjs.org/dsh-pocket/latest", { cache: "no-store" })).json();
         if (!alive) return;
         const latest = typeof meta?.version === "string" ? meta.version : null;
@@ -1785,9 +1794,14 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         (0, import_react3.createElement)(
           "div",
           { style: { fontWeight: 600, fontSize: 13 } },
-          updateInfo.updated ? t("updatedRestart", { version: updateInfo.current }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedRestarting", { version: updateInfo.latest }) : t("updated", { version: updateInfo.latest }) : t("updateAvailable", { version: updateInfo.latest })
+          linked && updateInfo.result !== "ok" && !updateInfo.updated ? t("upstreamAvailable", { version: updateInfo.latest }) : updateInfo.updated ? t("updatedRestart", { version: updateInfo.current }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedRestarting", { version: updateInfo.latest }) : t("updated", { version: updateInfo.latest }) : t("updateAvailable", { version: updateInfo.latest })
         ),
-        updateInfo.result !== "ok" ? (0, import_react3.createElement)(
+        linked ? (0, import_react3.createElement)("a", {
+          href: `https://github.com/shaobeichen/dsh-pocket/compare/v${updateInfo.current}...v${updateInfo.latest}`,
+          target: "_blank",
+          rel: "noreferrer",
+          style: { fontSize: 12, color: "var(--dsw-alias-brand-primary,#4f6ef7)", textDecoration: "underline", flex: "none" }
+        }, t("upstreamCompare")) : updateInfo.result !== "ok" ? (0, import_react3.createElement)(
           "button",
           { type: "button", className: updateInfo.updating ? "dshp-btn dshp-btn-primary dshp-btn-loading" : "dshp-btn dshp-btn-primary", onClick: runUpdate, disabled: updateInfo.updating },
           updateInfo.updating ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
@@ -1802,7 +1816,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       (0, import_react3.createElement)(
         "div",
         { style: styles.muted, marginTop: 4 },
-        updateInfo.updating ? t("updatingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.restarting ? t("restartingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedAutoDetail") : t("updatedManualDetail") : updateInfo.result === "fail" ? t("updateFailed", { message: updateInfo.output || "?" }) : t("currentToLatest", { current: updateInfo.current, latest: updateInfo.latest })
+        linked ? t("upstreamLinked") : updateInfo.updating ? t("updatingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.restarting ? t("restartingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedAutoDetail") : t("updatedManualDetail") : updateInfo.result === "fail" ? t("updateFailed", { message: updateInfo.output || "?" }) : t("currentToLatest", { current: updateInfo.current, latest: updateInfo.latest })
       )
     ) : null,
     // 访问密码：局域网与公网共用同一个，所以放在两个区块之前统一展示。

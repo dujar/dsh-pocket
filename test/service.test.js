@@ -840,3 +840,48 @@ test('日志词典：zh 与 en 键集合一致（漏翻会在终端里露出 key
     assert.equal(ph(TEXT.en[k]), ph(TEXT.zh[k]), `${k} 的占位符两边一致`);
   }
 });
+
+test('工作副本识别：link 过来的 checkout 不给一键更新（否则软链被顶掉、改动全丢）', async () => {
+  const { isLinkedCheckout } = await import('../lib/index.js');
+  // 发布包：装在 node_modules 里、没有 .git
+  assert.equal(isLinkedCheckout('/home/u/.dsh/profiles/web/node_modules/dsh-pocket'), false, 'npm 发布包');
+  assert.equal(isLinkedCheckout('/x/node_modules/.pnpm/dsh-pocket@1.8.3/node_modules/dsh-pocket'), false, 'pnpm 存储里的发布包');
+  // 工作副本：不在 node_modules 里
+  assert.equal(isLinkedCheckout('/home/u/dev/dsh-pocket'), true, '本地 checkout');
+  // 本仓库自己就是工作副本（有 .git）
+  assert.equal(isLinkedCheckout(), true, '当前仓库');
+});
+
+test('RPC：工作副本下 update 端点直接拒绝（纵深防御，不只是隐藏按钮）', async () => {
+  const internals = stubInternals();
+  const service = createPocketService({ dshPort: 3080, port: 3081, internals });
+  const conn = fakeCtxConnection();
+  let performed = 0;
+  installPocketRpc({ connection: conn }, {
+    service,
+    log: { error() {}, warn() {} },
+    linked: true,
+    runUpdate: { currentVersion: () => '1.8.3', loadedVersion: () => '1.8.3', perform: async () => { performed += 1; return { ok: true }; } },
+  });
+
+  const v = (await conn.handler(POCKET_ENDPOINTS.version, {})).value;
+  assert.equal(v.linked, true, 'version 端点告诉界面这是工作副本');
+
+  const r = await conn.handler(POCKET_ENDPOINTS.update, {});
+  assert.equal(r.ok, false, '更新被拒绝');
+  assert.match(r.error.message, /working copy|工作副本/, '说明原因');
+  assert.equal(performed, 0, '绝不真的去跑 dsh plugin update');
+
+  // 正常安装（linked:false）照旧可以更新
+  const conn2 = fakeCtxConnection();
+  installPocketRpc({ connection: conn2 }, {
+    service,
+    log: { error() {}, warn() {} },
+    runUpdate: { currentVersion: () => '1.8.3', loadedVersion: () => '1.8.3', perform: async () => { performed += 1; return { ok: true }; } },
+  });
+  const r2 = await conn2.handler(POCKET_ENDPOINTS.update, {});
+  assert.equal(r2.ok, true, '发布包安装不受影响');
+  assert.equal(performed, 1);
+
+  await service.dispose();
+});

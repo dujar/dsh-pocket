@@ -136,3 +136,18 @@ test('设置页按钮：hover / focus-visible / disabled / loading 状态随样�
   assert.ok(src.includes('publicIntro'), '未开启时有说明文案');
   assert.ok(src.includes('installTabStyles(ctx)'), 'apply 里注入样式表');
 });
+
+test('工作副本的更新横幅：只提示 + 对比链接，没有更新按钮', async () => {
+  // 一键更新会把 profile 里的软链换成 npm 发布包（2026-08-19 真实发生过，
+  // 三次会话的改动「没生效」就是这么来的）。工作副本下按钮必须降级成提示。
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8');
+
+  assert.ok(src.includes('setLinked(v.linked === true)'), 'version 端点的 linked 传进界面');
+  assert.ok(src.includes('upstreamAvailable'), '文案换成「上游发布了 vX」');
+  assert.ok(src.includes('upstreamLinked'), '说明为什么不能一键更新');
+  assert.ok(src.includes('/compare/v'), '给出上游 compare 链接');
+  // linked 时走 <a>，非 linked 才是更新按钮
+  const idx = src.indexOf('linked ? ');
+  assert.ok(idx > 0 && src.slice(idx, idx + 400).includes('createElement)("a"'), 'linked 分支渲染链接而不是按钮');
+});
