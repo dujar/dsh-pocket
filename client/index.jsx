@@ -9,7 +9,7 @@
 
 import { createElement as h, useEffect, useState, useSyncExternalStore } from 'react';
 
-import { IconShareOutline16 } from '@deepseek-ai/dsh-client-ui-primitives';
+import { IconPhone16, installSettingsNavIcon } from './phone-icon.ts';
 
 import { POCKET_RPC_CHANNEL, POCKET_ENDPOINTS, redactStatus, compareVersions } from './api.js';
 import { mobileApply } from './mobile/mobile-apply.tsx';
@@ -189,8 +189,8 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
       h('div', null,
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          // 移动端设置页里的图标：与 DSH 设计系统一致（shell 的 nav 行图标按 id 硬编码，插件无法扩展）
-          h(IconShareOutline16, { size: 18, style: { color: 'var(--dsw-alias-brand-primary,#4f6ef7)', flexShrink: 0 } }),
+          // 与左侧导航行换上的是同一个手机图标（同一份路径，见 client/phone-icon.ts）
+          h(IconPhone16, { size: 18, style: { color: 'var(--dsw-alias-brand-primary,#4f6ef7)', flexShrink: 0 } }),
           h('strong', null, t('title')),
         ),
         h('div', { style: styles.muted }, t('subtitle')),
@@ -312,12 +312,14 @@ export function apply(ctx) {
         name: 'settings.section',
         id: 'pocket',
         order: 1,
-        label: () => t('title'),
+        label: () => t('navLabel'),
         inject: () => ({ rpcCall, t, locale: ctx.locale }),
       },
       PocketSettingsTab,
     ),
   );
+  // 外壳的导航图标按 section id 硬编码（未知 id 一律给设置齿轮），只能自己补一次
+  installSettingsNavIcon(ctx, () => t('navLabel'));
 }
 
 export { name, inject, redactStatus };

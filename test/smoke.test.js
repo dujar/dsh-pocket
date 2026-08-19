@@ -92,3 +92,25 @@ test('client bundle 注入 React 绑定（PR #1 回归：mobile 组件曾 React 
   const createIdx = src.indexOf('React.createElement(');
   assert.ok(injectIdx !== -1 && createIdx !== -1 && injectIdx < createIdx, 'React 声明先于使用');
 });
+
+test('设置入口：导航行文案是 Pocket，图标补丁随 apply 安装', async () => {
+  // 外壳的导航图标按 section id 硬编码（dsh-client-ui-settings-general 的 navIcon()：
+  // models / agent-presets / plugins，其余回落到设置齿轮），插件只能自己补 DOM。
+  // 这里钉住补丁的三个前提，任何一个被改掉都会悄悄退回齿轮图标。
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8');
+
+  assert.ok(src.includes('navLabel: "Pocket"'), '词典里有导航文案 Pocket');
+  assert.equal((src.match(/navLabel: "Pocket"/g) ?? []).length, 2, 'zh / en 两份词典都有（两种语言同一品牌名）');
+  assert.ok(src.includes('label: () => t("navLabel")'), '注册项用 navLabel 作导航文案');
+  assert.ok(src.includes('installSettingsNavIcon(ctx, () => t("navLabel"))'), 'apply 里安装图标补丁');
+
+  // 补丁靠 CSS Modules 的类名后缀认行（哈希前缀每次构建都变，只能这么认）
+  assert.ok(src.includes('[class$="_navList"]'), '按后缀定位导航列表');
+  assert.ok(src.includes('[class$="_navLabel"]'), '按后缀定位导航文案');
+  // 手机图标：机身外框 + Home 横条，两处（页签标题 + 导航行）共用同一份路径
+  assert.ok(/var BODY_PATH = "M6\.3 1\.3H9\.7/.test(src), '机身路径在 bundle 里');
+  assert.ok(src.includes('PHONE_ICON_SVG_CONTENT'), '导航行注入用的 svg 内容');
+  assert.ok(src.includes('IconPhone16'), '页签标题行用同一个图标组件');
+  assert.ok(!src.includes('IconShareOutline16'), '不再使用旧的分享图标');
+});

@@ -37,8 +37,56 @@ __export(index_exports, {
   redactStatus: () => redactStatus
 });
 module.exports = __toCommonJS(index_exports);
-var import_react2 = require("react");
-var import_dsh_client_ui_primitives4 = require("@deepseek-ai/dsh-client-ui-primitives");
+var import_react3 = require("react");
+
+// client/phone-icon.ts
+var import_react = require("react");
+var BODY_PATH = "M6.3 1.3H9.7A2.1 2.1 0 0 1 11.8 3.4V12.6A2.1 2.1 0 0 1 9.7 14.7H6.3A2.1 2.1 0 0 1 4.2 12.6V3.4A2.1 2.1 0 0 1 6.3 1.3ZM6.5 2.55A0.85 0.85 0 0 0 5.45 3.4V12.6A0.85 0.85 0 0 0 6.5 13.45H9.5A0.85 0.85 0 0 0 10.55 12.6V3.4A0.85 0.85 0 0 0 9.5 2.55H6.5Z";
+var BAR_PATH = "M7.15 11.0H8.85A0.6 0.6 0 0 1 8.85 12.2H7.15A0.6 0.6 0 0 1 7.15 11.0Z";
+var PHONE_ICON_SVG_CONTENT = `<path fill-rule="evenodd" clip-rule="evenodd" d="${BODY_PATH}" fill="currentColor"></path><path d="${BAR_PATH}" fill="currentColor"></path>`;
+function IconPhone16({ size = 16, style }) {
+  return (0, import_react.createElement)(
+    "svg",
+    { width: size, height: size, viewBox: "0 0 16 16", fill: "none", xmlns: "http://www.w3.org/2000/svg", style, "aria-hidden": "true" },
+    (0, import_react.createElement)("path", { key: "body", fillRule: "evenodd", clipRule: "evenodd", d: BODY_PATH, fill: "currentColor" }),
+    (0, import_react.createElement)("path", { key: "bar", d: BAR_PATH, fill: "currentColor" })
+  );
+}
+var MARK = "dshPocketNavIcon";
+function installSettingsNavIcon(ctx, getLabel) {
+  ctx.effect(() => {
+    if (typeof document === "undefined") return () => {
+    };
+    const paint = () => {
+      const list = document.querySelector('[class$="_navList"]');
+      if (list === null) return;
+      const label = getLabel();
+      for (const span of list.querySelectorAll('[class$="_navLabel"]')) {
+        if ((span.textContent ?? "").trim() !== label) continue;
+        const svg = span.parentElement?.querySelector("svg");
+        if (!(svg instanceof SVGElement) || svg.dataset[MARK] === "1") continue;
+        svg.dataset[MARK] = "1";
+        svg.innerHTML = PHONE_ICON_SVG_CONTENT;
+      }
+    };
+    let scheduled = false;
+    const schedule = () => {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        try {
+          paint();
+        } catch {
+        }
+      });
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
+    schedule();
+    return () => observer.disconnect();
+  }, "dsh-pocket: settings nav icon");
+}
 
 // client/api.js
 var POCKET_RPC_CHANNEL = "/dsh-pocket";
@@ -129,12 +177,12 @@ function MobileNavToggle({ toggleSidebar, t }) {
 }
 
 // client/mobile/MobileNavOverlay.tsx
-var import_react = require("react");
+var import_react2 = require("react");
 var import_dsh_client_ui_primitives2 = require("@deepseek-ai/dsh-client-ui-primitives");
 var MOBILE_QUERY = "(max-width: 1023px)";
 function useMobile() {
-  const [mobile, setMobile] = (0, import_react.useState)(() => window.matchMedia(MOBILE_QUERY).matches);
-  (0, import_react.useEffect)(() => {
+  const [mobile, setMobile] = (0, import_react2.useState)(() => window.matchMedia(MOBILE_QUERY).matches);
+  (0, import_react2.useEffect)(() => {
     const query = window.matchMedia(MOBILE_QUERY);
     const onChange = (event) => setMobile(event.matches);
     query.addEventListener("change", onChange);
@@ -147,9 +195,9 @@ function findFrame() {
 }
 function MobileNavOverlay({ toggleSidebar, t }) {
   const mobile = useMobile();
-  const [open, setOpen] = (0, import_react.useState)(false);
-  const [fabVisible, setFabVisible] = (0, import_react.useState)(false);
-  (0, import_react.useLayoutEffect)(() => {
+  const [open, setOpen] = (0, import_react2.useState)(false);
+  const [fabVisible, setFabVisible] = (0, import_react2.useState)(false);
+  (0, import_react2.useLayoutEffect)(() => {
     if (!mobile) {
       setOpen(false);
       return;
@@ -166,7 +214,7 @@ function MobileNavOverlay({ toggleSidebar, t }) {
       frame.removeAttribute("data-mobile-nav");
     };
   }, [mobile]);
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     if (!mobile) {
       setFabVisible(false);
       return;
@@ -182,7 +230,7 @@ function MobileNavOverlay({ toggleSidebar, t }) {
     });
     return () => observer.disconnect();
   }, [mobile]);
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     if (!mobile || !open) return;
     const onKeyDown = (event) => {
       if (event.key === "Escape" && document.querySelector('[aria-modal="true"]') === null) toggleSidebar();
@@ -190,7 +238,7 @@ function MobileNavOverlay({ toggleSidebar, t }) {
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [mobile, open, toggleSidebar]);
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     if (!mobile || !open) return;
     const onDrawerClick = (event) => {
       if (document.querySelector('[aria-modal="true"]') !== null) return;
@@ -1292,6 +1340,8 @@ function mobileApply(ctx) {
 // client/locales.ts
 var NS2 = "dshPocket";
 var zh2 = {
+  /** 设置面板左侧导航行的文案（品牌名，两种语言相同）。 */
+  navLabel: "Pocket",
   title: "\u624B\u673A\u8BBF\u95EE",
   subtitle: "\u624B\u673A\u626B\u7801\u6253\u5F00\u7684\u5C31\u662F\u7535\u8111\u4E0A\u7684\u8FD9\u4E2A\u754C\u9762\uFF0C\u5B9E\u65F6\u540C\u6B65",
   developer: "\u5F00\u53D1\u8005\uFF1A\u7A0B\u5E8F\u5458\u5C11\u5317\u6668",
@@ -1331,6 +1381,7 @@ var zh2 = {
   feedback: "\u6709\u95EE\u9898\uFF1F\u6B22\u8FCE\u5230 GitHub Issues \u53CD\u9988 \u{1F64F}"
 };
 var en2 = {
+  navLabel: "Pocket",
   title: "Phone access",
   subtitle: "Your phone shows this exact screen, live",
   developer: "Developer: \u7A0B\u5E8F\u5458\u5C11\u5317\u6668",
@@ -1386,19 +1437,19 @@ var styles = {
   warn: { color: "var(--dsw-alias-state-warn-primary,#b45309)", fontSize: 12, lineHeight: 1.5 }
 };
 function PocketSettingsTab({ rpcCall, t, locale }) {
-  (0, import_react2.useSyncExternalStore)(
+  (0, import_react3.useSyncExternalStore)(
     locale.subscribe.bind(locale),
     locale.getSnapshot.bind(locale)
   );
-  const [status, setStatus] = (0, import_react2.useState)(null);
-  const [busy, setBusy] = (0, import_react2.useState)(false);
-  const [error, setError] = (0, import_react2.useState)(null);
-  const [tunnelState, setTunnelState] = (0, import_react2.useState)(null);
-  const [restartNotice, setRestartNotice] = (0, import_react2.useState)(false);
-  const [updateInfo, setUpdateInfo] = (0, import_react2.useState)(null);
-  const [isDesktop, setIsDesktop] = (0, import_react2.useState)(false);
-  const [now, setNow] = (0, import_react2.useState)(Date.now());
-  (0, import_react2.useEffect)(() => {
+  const [status, setStatus] = (0, import_react3.useState)(null);
+  const [busy, setBusy] = (0, import_react3.useState)(false);
+  const [error, setError] = (0, import_react3.useState)(null);
+  const [tunnelState, setTunnelState] = (0, import_react3.useState)(null);
+  const [restartNotice, setRestartNotice] = (0, import_react3.useState)(false);
+  const [updateInfo, setUpdateInfo] = (0, import_react3.useState)(null);
+  const [isDesktop, setIsDesktop] = (0, import_react3.useState)(false);
+  const [now, setNow] = (0, import_react3.useState)(Date.now());
+  (0, import_react3.useEffect)(() => {
     const t2 = setInterval(() => setNow(Date.now()), 1e3);
     return () => clearInterval(t2);
   }, []);
@@ -1430,18 +1481,18 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     } catch {
     }
   };
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     load();
     const t2 = setInterval(load, 3e3);
     return () => clearInterval(t2);
   }, []);
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     try {
       sessionStorage.removeItem("dshp-auto-reloaded");
     } catch {
     }
   }, []);
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     if (isDesktop) return;
     let alive = true;
     const check = async () => {
@@ -1521,30 +1572,30 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const tunnelStarting = ["downloading", "starting", "registering"].includes(tunnelPhase);
   const tunnelStateDetail = tunnelState?.detail ?? "";
   const tunnelStateStarted = tunnelState?.startedAt ?? null;
-  return (0, import_react2.createElement)(
+  return (0, import_react3.createElement)(
     "div",
     { style: styles.card },
-    (0, import_react2.createElement)(
+    (0, import_react3.createElement)(
       "div",
       { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
-      (0, import_react2.createElement)(
+      (0, import_react3.createElement)(
         "div",
         null,
-        (0, import_react2.createElement)(
+        (0, import_react3.createElement)(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 8 } },
-          // 移动端设置页里的图标：与 DSH 设计系统一致（shell 的 nav 行图标按 id 硬编码，插件无法扩展）
-          (0, import_react2.createElement)(import_dsh_client_ui_primitives4.IconShareOutline16, { size: 18, style: { color: "var(--dsw-alias-brand-primary,#4f6ef7)", flexShrink: 0 } }),
-          (0, import_react2.createElement)("strong", null, t("title"))
+          // 与左侧导航行换上的是同一个手机图标（同一份路径，见 client/phone-icon.ts）
+          (0, import_react3.createElement)(IconPhone16, { size: 18, style: { color: "var(--dsw-alias-brand-primary,#4f6ef7)", flexShrink: 0 } }),
+          (0, import_react3.createElement)("strong", null, t("title"))
         ),
-        (0, import_react2.createElement)("div", { style: styles.muted }, t("subtitle"))
+        (0, import_react3.createElement)("div", { style: styles.muted }, t("subtitle"))
       ),
-      (0, import_react2.createElement)(
+      (0, import_react3.createElement)(
         "div",
         { style: { fontSize: 12, color: "var(--dsw-alias-label-tertiary,#8b93a1)", textAlign: "right" } },
-        (0, import_react2.createElement)("div", { style: { whiteSpace: "nowrap" } }, t("developer")),
-        (0, import_react2.createElement)("div", { style: { whiteSpace: "nowrap" } }, t("starLine")),
-        (0, import_react2.createElement)(
+        (0, import_react3.createElement)("div", { style: { whiteSpace: "nowrap" } }, t("developer")),
+        (0, import_react3.createElement)("div", { style: { whiteSpace: "nowrap" } }, t("starLine")),
+        (0, import_react3.createElement)(
           "a",
           { href: "https://github.com/shaobeichen/dsh-pocket", target: "_blank", rel: "noreferrer", style: { color: "var(--dsw-alias-brand-primary,#4f6ef7)", fontSize: 12, lineHeight: 1.6, textDecoration: "underline" } },
           t("starLink")
@@ -1553,89 +1604,89 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     ),
     // 桌面端不显示更新/重启横幅（更新由 DSH Desktop 管理），也不需要额外提示
     // 重启后提示（进程在后台运行，停止方法）——左侧蓝色色条（桌面端不会触发本插件的自重启）
-    !isDesktop && restartNotice ? (0, import_react2.createElement)(
+    !isDesktop && restartNotice ? (0, import_react3.createElement)(
       "div",
       { style: { ...styles.block, borderLeft: "4px solid var(--dsw-alias-brand-primary,#4f6ef7)", borderRadius: 8, background: "var(--dsw-alias-bg-layer-2,#f3f4f6)", padding: "10px 12px" } },
-      (0, import_react2.createElement)(
+      (0, import_react3.createElement)(
         "div",
         { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
-        (0, import_react2.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("restarted")),
-        (0, import_react2.createElement)("button", { style: styles.btn, onClick: () => setRestartNotice(false) }, t("ok"))
+        (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("restarted")),
+        (0, import_react3.createElement)("button", { style: styles.btn, onClick: () => setRestartNotice(false) }, t("ok"))
       ),
-      (0, import_react2.createElement)("div", { style: styles.muted, marginTop: 4, wordBreak: "break-all" }, t("restartedHint"))
+      (0, import_react3.createElement)("div", { style: styles.muted, marginTop: 4, wordBreak: "break-all" }, t("restartedHint"))
     ) : null,
     // 更新提示——左侧黄色色条（提示有新版本）；单状态：有更新/更新中/已更新自动重启，不并存
     // 桌面端不渲染（更新由 DSH Desktop 管理）
-    !isDesktop && updateInfo ? (0, import_react2.createElement)(
+    !isDesktop && updateInfo ? (0, import_react3.createElement)(
       "div",
       { style: { ...styles.block, borderLeft: "4px solid var(--dsw-alias-state-warn-primary,#b45309)", borderRadius: 8, background: "var(--dsw-alias-bg-layer-2,#f3f4f6)", padding: "10px 12px" } },
-      (0, import_react2.createElement)(
+      (0, import_react3.createElement)(
         "div",
         { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
-        (0, import_react2.createElement)(
+        (0, import_react3.createElement)(
           "div",
           { style: { fontWeight: 600, fontSize: 13 } },
           updateInfo.updated ? t("updatedRestart", { version: updateInfo.current }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedRestarting", { version: updateInfo.latest }) : t("updated", { version: updateInfo.latest }) : t("updateAvailable", { version: updateInfo.latest })
         ),
-        updateInfo.result !== "ok" ? (0, import_react2.createElement)("button", { style: styles.primary, onClick: runUpdate, disabled: updateInfo.updating }, updateInfo.updating ? t("updating") : t("updateTo", { version: updateInfo.latest })) : updateInfo.autoRestart ? (0, import_react2.createElement)("button", { style: styles.btn, disabled: true }, t("restarting")) : (0, import_react2.createElement)("button", { style: styles.primary, onClick: restartPocket, disabled: updateInfo.restarting }, updateInfo.restarting ? t("restarting") : t("restartNow"))
+        updateInfo.result !== "ok" ? (0, import_react3.createElement)("button", { style: styles.primary, onClick: runUpdate, disabled: updateInfo.updating }, updateInfo.updating ? t("updating") : t("updateTo", { version: updateInfo.latest })) : updateInfo.autoRestart ? (0, import_react3.createElement)("button", { style: styles.btn, disabled: true }, t("restarting")) : (0, import_react3.createElement)("button", { style: styles.primary, onClick: restartPocket, disabled: updateInfo.restarting }, updateInfo.restarting ? t("restarting") : t("restartNow"))
       ),
-      (0, import_react2.createElement)(
+      (0, import_react3.createElement)(
         "div",
         { style: styles.muted, marginTop: 4 },
         updateInfo.updating ? t("updatingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.restarting ? t("restartingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedAutoDetail") : t("updatedManualDetail") : updateInfo.result === "fail" ? t("updateFailed", { message: updateInfo.output || "?" }) : t("currentToLatest", { current: updateInfo.current, latest: updateInfo.latest })
       )
     ) : null,
     // 局域网
-    (0, import_react2.createElement)(
+    (0, import_react3.createElement)(
       "div",
       { style: styles.block },
-      (0, import_react2.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("lanTitle")),
-      lanUrl ? (0, import_react2.createElement)(
+      (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("lanTitle")),
+      lanUrl ? (0, import_react3.createElement)(
         "div",
         null,
-        (0, import_react2.createElement)("img", { src: status.lanQr, alt: "LAN QR", style: styles.qr }),
-        (0, import_react2.createElement)("div", { style: styles.code }, lanUrl),
-        (0, import_react2.createElement)("div", { style: styles.muted }, t("lanHint"))
-      ) : (0, import_react2.createElement)("div", { style: styles.muted }, t("proxyStarting"))
+        (0, import_react3.createElement)("img", { src: status.lanQr, alt: "LAN QR", style: styles.qr }),
+        (0, import_react3.createElement)("div", { style: styles.code }, lanUrl),
+        (0, import_react3.createElement)("div", { style: styles.muted }, t("lanHint"))
+      ) : (0, import_react3.createElement)("div", { style: styles.muted }, t("proxyStarting"))
     ),
     // 公网
-    (0, import_react2.createElement)(
+    (0, import_react3.createElement)(
       "div",
       { style: styles.block },
-      (0, import_react2.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("publicTitle")),
-      tunnelUrl ? (0, import_react2.createElement)(
+      (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("publicTitle")),
+      tunnelUrl ? (0, import_react3.createElement)(
         "div",
         null,
-        (0, import_react2.createElement)("img", { src: status.tunnelQr, alt: "Tunnel QR", style: styles.qr }),
-        (0, import_react2.createElement)("div", { style: styles.code }, tunnelUrl),
-        (0, import_react2.createElement)("div", { style: styles.muted }, t("tunnelAnywhere")),
-        status.accessToken ? (0, import_react2.createElement)(
+        (0, import_react3.createElement)("img", { src: status.tunnelQr, alt: "Tunnel QR", style: styles.qr }),
+        (0, import_react3.createElement)("div", { style: styles.code }, tunnelUrl),
+        (0, import_react3.createElement)("div", { style: styles.muted }, t("tunnelAnywhere")),
+        status.accessToken ? (0, import_react3.createElement)(
           "div",
           { style: { marginTop: 6, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", lineHeight: 1.5 } },
           t("pin", { pin: status.accessToken })
         ) : null,
-        (0, import_react2.createElement)("button", { style: styles.btn, onClick: stopTunnel }, t("stopTunnel"))
-      ) : (0, import_react2.createElement)(
+        (0, import_react3.createElement)("button", { style: styles.btn, onClick: stopTunnel }, t("stopTunnel"))
+      ) : (0, import_react3.createElement)(
         "div",
         null,
-        (0, import_react2.createElement)("button", { style: { ...styles.primary, margin: "8px 0" }, onClick: startTunnel, disabled: busy || tunnelStarting }, busy ? t("starting") : t("startTunnel")),
-        tunnelStarting ? (0, import_react2.createElement)(
+        (0, import_react3.createElement)("button", { style: { ...styles.primary, margin: "8px 0" }, onClick: startTunnel, disabled: busy || tunnelStarting }, busy ? t("starting") : t("startTunnel")),
+        tunnelStarting ? (0, import_react3.createElement)(
           "div",
           { style: { marginTop: 4, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)" } },
           tunnelPhase === "downloading" ? t("downloadingCloudflared", { seconds: elapsed(tunnelStateStarted) }) : t("connectingEdge", { seconds: elapsed(tunnelStateStarted) }) + (elapsed(tunnelStateStarted) > 30 ? t("slowHint") : "")
-        ) : tunnelPhase === "error" ? (0, import_react2.createElement)(
+        ) : tunnelPhase === "error" ? (0, import_react3.createElement)(
           "div",
           { style: { marginTop: 4, fontSize: 12, color: "var(--dsw-alias-state-error-primary,#dc2626)" } },
           t("tunnelFailed", { detail: tunnelStateDetail || t("unknownError") })
         ) : null
       )
     ),
-    error ? (0, import_react2.createElement)("div", { style: { color: "var(--dsw-alias-state-error-primary,#dc2626)", fontSize: 12, marginTop: 8 } }, `\u274C ${error}`) : null,
+    error ? (0, import_react3.createElement)("div", { style: { color: "var(--dsw-alias-state-error-primary,#dc2626)", fontSize: 12, marginTop: 8 } }, `\u274C ${error}`) : null,
     // 页面最底部：反馈入口
-    (0, import_react2.createElement)(
+    (0, import_react3.createElement)(
       "div",
       { style: { ...styles.block, textAlign: "center" } },
-      (0, import_react2.createElement)(
+      (0, import_react3.createElement)(
         "a",
         { href: "https://github.com/shaobeichen/dsh-pocket/issues", target: "_blank", rel: "noreferrer", style: { fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", textDecoration: "none" } },
         t("feedback")
@@ -1655,12 +1706,13 @@ function apply(ctx) {
         name: "settings.section",
         id: "pocket",
         order: 1,
-        label: () => t("title"),
+        label: () => t("navLabel"),
         inject: () => ({ rpcCall, t, locale: ctx.locale })
       },
       PocketSettingsTab
     )
   );
+  installSettingsNavIcon(ctx, () => t("navLabel"));
 }
 
     return module.exports;

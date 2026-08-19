@@ -41,7 +41,7 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 
 | Feature | Description |
 |---|---|
-| 📶 LAN QR access | Works out of the box: Settings → Phone access — scan the LAN QR on the same Wi-Fi |
+| 📶 LAN QR access | Works out of the box: Settings → Pocket — scan the LAN QR on the same Wi-Fi |
 | 🌐 Public QR (from anywhere) | Click "Enable anywhere" → cloudflared tunnel → scan the public QR over 4G / any network |
 | 🔐 Access PIN | **LAN and public** both require an **8-digit PIN** (local browser exempt; rotated on every tunnel start — old links die instantly) |
 | 🌍 i18n | Everything follows DSH's global language selection (Settings → Language, 中文 / English) — including the PIN page on the phone; with no explicit selection, it follows the device's browser language |
@@ -54,7 +54,7 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 
 ## 🚀 Usage
 
-**Where the entry is**: after installing and restarting `dsh web`, open **Settings** — the left sidebar shows **"Phone access"** at the top level (same level as General / Models):
+**Where the entry is**: after installing and restarting `dsh web`, open **Settings** — the left sidebar shows **"Pocket"** (phone icon) at the top level (same level as General / Models):
 
 <p align="center">
   <img src="docs/entry.jpg" alt="Phone access entry" width="70%">
@@ -77,7 +77,7 @@ npx @deepseek-ai/dsh web
 
 ### LAN (same Wi-Fi)
 
-Settings → **Phone access** → scan the "📶 LAN" QR code → enter the **8-digit PIN** → the phone opens the exact same DSH, in real time.
+Settings → **Pocket** → scan the "📶 LAN" QR code → enter the **8-digit PIN** → the phone opens the exact same DSH, in real time.
 
 ### Public (from anywhere)
 

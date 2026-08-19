@@ -3,6 +3,8 @@ export const NS = 'dshPocket'
 
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
+  /** 设置面板左侧导航行的文案（品牌名，两种语言相同）。 */
+  navLabel: 'Pocket',
   title: '手机访问',
   subtitle: '手机扫码打开的就是电脑上的这个界面，实时同步',
   developer: '开发者：程序员少北晨',
@@ -44,6 +46,7 @@ export const zh = {
 
 /** English dictionary, key-identical to the Chinese source of truth. */
 export const en: Record<PocketKey, string> = {
+  navLabel: 'Pocket',
   title: 'Phone access',
   subtitle: 'Your phone shows this exact screen, live',
   developer: 'Developer: 程序员少北晨',
