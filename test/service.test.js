@@ -439,9 +439,11 @@ test('tsinghuaBottleUrl：从 Homebrew formula API 取权威摘要后拼清华 U
     // macOS Intel → 无 arm64 前缀的 bottle
     const intel = await tsinghuaBottleUrl({ os: 'darwin', a: 'amd64' });
     assert.ok(intel?.url && !/arm64_/.test(intel.url), 'Intel 用无前缀 bottle: ' + intel?.url);
-    // Linux
-    const linux = await tsinghuaBottleUrl({ os: 'linux', a: 'arm64' });
-    assert.ok(linux?.url?.includes('arm64_linux'), 'Linux arm64: ' + linux?.url);
+    // Linux：**不走** Homebrew bottle。bottle 里的 ELF 解释器是占位符
+    // @@HOMEBREW_PREFIX@@/lib/ld.so（要 brew 安装时重写），解出来的二进制一执行就
+    // ENOENT——摘要再对也没用。GitHub 的裸二进制是静态链接的，没这个问题。
+    assert.equal(await tsinghuaBottleUrl({ os: 'linux', a: 'arm64' }), null, 'Linux 不走 bottle');
+    assert.equal(await tsinghuaBottleUrl({ os: 'linux', a: 'amd64' }), null, 'Linux x86 也不走 bottle');
     // formula API 不通 → null（绝不再降级成无校验的目录抓取）
     globalThis.fetch = async () => { throw new Error('net down'); };
     assert.equal(await tsinghuaBottleUrl({ os: 'darwin', a: 'arm64' }), null, '权威摘要不可达 → 放弃清华');
@@ -562,9 +564,11 @@ test('startQuickTunnel：把 cloudflared PID 落到 tunnel.pid（回归：writeF
   await fsp.mkdir(binDir, { recursive: true });
   await fsp.writeFile(
     path.join(binDir, 'cloudflared'),
+    // 必须答得出 --version：resolveCloudflared 用它判断 PATH 上的 cloudflared 能不能用。
     // exec：让 sleep 取代 sh 成为子进程本体，kill 才能直接掐掉它
     // （否则 sh 被杀、sleep 被托孤却仍持有继承来的 stdout 管道，测试进程要等它 30 秒）
-    '#!/bin/sh\necho "https://fake-pocket-test.trycloudflare.com"\nexec sleep 30\n',
+    '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "cloudflared version 0.0.0-fake"; exit 0; fi\n'
+    + 'echo "https://fake-pocket-test.trycloudflare.com"\nexec sleep 30\n',
     { mode: 0o755 },
   );
   const origPath = process.env.PATH;
@@ -682,4 +686,78 @@ test('全局语言偏好读取：走 ctx.get("settings")，服务缺席/抛错�
   assert.equal(dshLocalePreference({}), null, '没有 settings 服务');
   // ctx.settings（而非 ctx.get）对未 inject 的服务会抛——这里确认不会把插件带崩
   assert.equal(dshLocalePreference({ get() { throw new Error('cannot get property "settings" without inject'); } }), null, '抛错也降级');
+});
+
+test('canExecute：只认「真能跑」，文件在/权限对都不算数', async (t) => {
+  if (process.platform === 'win32') { t.skip('Windows 无 sh 脚本 stub'); return; }
+  const { canExecute } = await import('../lib/tunnel.mjs');
+  const fsp = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dshp-exec-'));
+  try {
+    assert.equal(await canExecute(path.join(dir, 'nope')), false, '文件不存在');
+
+    // 存在 + 0755，但解释器不存在 —— 用户实测的 Homebrew bottle 就是这个形状：
+    // execve 把「解释器缺失」报成 ENOENT，于是 spawn 说「文件不存在」而文件明明在
+    const ghost = path.join(dir, 'ghost');
+    await fsp.writeFile(ghost, '#!/nonexistent/interpreter\n', { mode: 0o755 });
+    assert.equal(await canExecute(ghost), false, '解释器缺失 → 不可执行（正是 ENOENT 那个坑）');
+
+    const notExec = path.join(dir, 'plain');
+    await fsp.writeFile(notExec, 'just text', { mode: 0o644 });
+    assert.equal(await canExecute(notExec), false, '没有执行位');
+
+    const good = path.join(dir, 'good');
+    await fsp.writeFile(good, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    assert.equal(await canExecute(good), true, '跑得通 → true');
+
+    const failing = path.join(dir, 'bad-exit');
+    await fsp.writeFile(failing, '#!/bin/sh\nexit 3\n', { mode: 0o755 });
+    assert.equal(await canExecute(failing), false, '--version 非 0 退出 → 不可用');
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('resolveCloudflared：缓存里的坏二进制自动删除并重下（不再要求用户手动 rm）', async (t) => {
+  if (process.platform === 'win32') { t.skip('Windows 无 sh 脚本 stub'); return; }
+  const { resolveCloudflared } = await import('../lib/tunnel.mjs');
+  const fsp = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const home = await fsp.mkdtemp(path.join(os.tmpdir(), 'dshp-cache-'));
+  const binDir = path.join(home, 'dsh-pocket', 'bin');
+  await fsp.mkdir(binDir, { recursive: true });
+  const cached = path.join(binDir, 'cloudflared');
+  // PATH 必须是空目录：既不能有真的 cloudflared（那会走「PATH 命中」直接返回），
+  // 也不能是缓存目录本身（缓存修好后同样会被 PATH 命中，测的就不是缓存分支了）
+  const emptyDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dshp-nopath-'));
+  const origPath = process.env.PATH;
+  process.env.PATH = emptyDir;
+
+  try {
+    // 1) 坏缓存（解释器缺失，和用户遇到的一模一样）→ 删除 + 走下载
+    await fsp.writeFile(cached, '#!/nonexistent/interpreter\n', { mode: 0o755 });
+    let downloadCalls = 0;
+    const bin = await resolveCloudflared({
+      home,
+      download: async (dest) => {
+        downloadCalls += 1;
+        await fsp.writeFile(dest, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+        return dest;
+      },
+    });
+    assert.equal(downloadCalls, 1, '坏缓存触发重新下载');
+    assert.equal(bin, cached, '下载后返回缓存路径');
+    assert.equal(await (await import('../lib/tunnel.mjs')).canExecute(bin), true, '新产物能跑');
+
+    // 2) 好缓存 → 秒开，不再下载
+    const good = await resolveCloudflared({ home, download: async () => { throw new Error('不该再下载'); } });
+    assert.equal(good, cached, '可执行的缓存直接命中');
+  } finally {
+    process.env.PATH = origPath;
+    await fsp.rm(home, { recursive: true, force: true });
+    await fsp.rm(emptyDir, { recursive: true, force: true });
+  }
 });

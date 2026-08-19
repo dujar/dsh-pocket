@@ -78,7 +78,8 @@ test('downloadFile：不支持 Range 时回退单线程，字节一致', async (
   }
 });
 
-test('resolveCloudflared：手动放置的资产名文件也能命中缓存（issue #15）', async () => {
+test('resolveCloudflared：手动放置的资产名文件也能命中缓存（issue #15）', async (t) => {
+  if (process.platform === 'win32') { t.skip('Windows 无 sh 脚本 stub'); return; }
   const fsp = await import('node:fs/promises');
   const os = await import('node:os');
   const path = await import('node:path');
@@ -90,10 +91,12 @@ test('resolveCloudflared：手动放置的资产名文件也能命中缓存（is
   const arch = archMap[process.arch] ?? process.arch;
   const assetName = `cloudflared-${osName}-${arch}${osName === 'windows' ? '.exe' : ''}`;
 
-  // 只放资产名文件（不是 bin 名）→ 应命中，不触发下载
+  // 只放资产名文件（不是 bin 名）→ 应命中，不触发下载。
+  // 注意必须放一个**跑得起来**的文件：缓存命中现在要过 canExecute（`--version` 真跑一次），
+  // 否则「文件在但一执行就 ENOENT」的坏产物会被当成可用缓存反复 spawn。
   const binDir = path.join(home, 'dsh-pocket', 'bin');
   await fsp.mkdir(binDir, { recursive: true });
-  await fsp.writeFile(path.join(binDir, assetName), 'fake-binary');
+  await fsp.writeFile(path.join(binDir, assetName), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   let downloading = false;
   const bin = await resolveCloudflared({ home, onPhase: (p) => { if (p === 'downloading') downloading = true; } });
   assert.equal(downloading, false, '未触发下载');
