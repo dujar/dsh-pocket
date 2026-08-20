@@ -43,12 +43,12 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 |---|---|
 | 📶 LAN QR access | Works out of the box: Settings → Pocket — scan the LAN QR on the same Wi-Fi |
 | 🌐 Public QR (from anywhere) | Click "Enable anywhere" → cloudflared tunnel → scan the public QR over 4G / any network |
-| 🔐 Access PIN | **Separate 8-digit PINs** for LAN and public (local browser exempt): the LAN PIN persists and has a Refresh button in settings; the public PIN is re-rolled on every tunnel start, killing old links instantly |
+| 🔐 Access PIN | **Separate 8-digit PINs** for LAN and public (local browser exempt): the LAN PIN persists, has a Refresh button, and can be **switched off entirely** (scan-and-go on your own network); the public PIN is re-rolled on every tunnel start, killing old links instantly, and is **never affected by that switch** |
 | 🌍 i18n | The whole UI **and the terminal logs** follow DSH's global language selection (Settings → Language, 中文 / English) — including the PIN page on the phone; with no explicit selection the UI follows the browser and logs follow the system locale |
 | 🛡️ Verified downloads | cloudflared binaries are byte-checked against GitHub's official SHA-256; mirrors are just transports |
 | ⚡ Real-time sync | Streaming output passes through WebSocket untouched — what the computer renders, the phone renders live; fully interactive both ways |
 | 📱 Mobile-adaptive layout | Narrow screens get a drawer layout automatically (ported from dsh-web-mobile, MIT): sidebar drawer, full-width conversation, safe-area insets, touch optimizations |
-| 🗜️ Transfer compression | Large JSON responses are gzip/brotli'd on the fly (17MB session history → ~1.3MB) — faster loads, less mobile data |
+| 🗜️ Transfer compression | Large JSON responses are gzip/brotli'd on the fly (17MB session history → ~1MB); brotli runs at quality 6 — the default q11 takes 40s on 17MB and times the phone out, q6 does it in ~130ms and comes out smaller |
 | 🔁 Tunnel auto-restore | After a DSH restart the previously-running public tunnel comes back automatically |
 | 🧩 Zero-dependency install | One npm package, one settings tab — no core/adapter split, no account, no server |
 
@@ -79,6 +79,8 @@ npx @deepseek-ai/dsh web
 
 Settings → **Pocket** → scan the "📶 LAN" QR code → enter the **8-digit PIN** → the phone opens the exact same DSH, in real time.
 
+> The LAN PIN is **on by default** (security first). If you're the only one on the network and tired of typing it, flip "LAN access PIN" to **Off** in the LAN tab — after that, scanning connects straight through. **The public link always requires its PIN and is unaffected by this switch.**
+
 ### Public (from anywhere)
 
 On the same page click "**Enable anywhere**" → wait for the tunnel (first run downloads cloudflared; macOS/Linux use the Tsinghua mirror, seconds) → scan the "🌐 Public" QR code → the phone opens the link and **enters the 8-digit PIN** (shown in the settings page's public section, **rotated on every tunnel start**) → works from outside (4G / office network).
@@ -92,6 +94,7 @@ On the same page click "**Enable anywhere**" → wait for the tunnel (first run 
 - **DNS rebinding protection**: the proxy validates the `Host` header and only allows local addresses / `localhost` / `*.trycloudflare.com` (plus domains listed in `DSH_POCKET_ALLOWED_HOSTS`) — arbitrary web pages cannot obtain same-origin reads through the proxy.
 - cloudflared downloads are **verified byte-for-byte against the official SHA-256** before execution; third-party mirrors act only as CDNs.
 - The public URL is randomly assigned by cloudflared and **changes on every restart**; the PIN rotates on every tunnel start and all old sessions are invalidated at the same time.
+- The LAN PIN can be switched off in settings (it is on by default). With it off, **any device on the same network** can scan and connect — don't do that on public Wi-Fi. The switch is stored in `$DSH_HOME/dsh-pocket/settings.json`, and flipping it invalidates logged-in sessions immediately.
 - The session cookie is a **random id, not the PIN** (HttpOnly + SameSite=Strict; Secure on the tunnel leg) and is never forwarded to upstream DSH.
 - The PIN lives in `$DSH_HOME/dsh-pocket/token` (mode 0600) and is re-rolled by restarting the public tunnel.
 - Note: while the proxy runs, **any web page you browse** can send requests to the proxy (same-origin protection is enforced by the proxy itself, see above) — avoid using DSH for sensitive work on untrusted networks.
@@ -155,10 +158,11 @@ Such tools take over all traffic and often cut cloudflared's tunnel-edge connect
 | File | Purpose |
 |---|---|
 | `lib/index.js` | Plugin entry: auto-start proxy + register RPC + public-access PIN management (8 digits, rotated per tunnel start) + DSH Desktop detection |
+| `lib/settings.mjs` | Persisted settings: the LAN access-PIN switch (on by default) in `$DSH_HOME/dsh-pocket/settings.json` |
 | `lib/service.mjs` | Service: proxy lifecycle (port auto-fallback), public tunnel (auto-restore), status snapshot (with QR data URLs) |
 | `lib/proxy.mjs` | Header-rewriting reverse proxy: Host/Origin → loopback, HTTP + WebSocket passthrough + polyfill injection + gzip/brotli compression + public-access PIN auth |
 | `lib/tunnel.mjs` | cloudflared: multi-mirror download (Tsinghua first) / adaptive parallel / start / parse public URL (HTTP/2) |
-| `lib/web-rpc.js` | Loopback RPC: `status` / `tunnel.start` / `tunnel.stop` / `version` / `update` / `restart` |
+| `lib/web-rpc.js` | Loopback RPC: `status` / `tunnel.start` / `tunnel.stop` / `token.lanRefresh` / `lanAuth.setEnabled` / `version` / `update` / `restart` |
 | `client/` | "Phone access" settings tab + mobile adaptation (dsh-web-mobile port) |
 | `bin/dsh-pocket.mjs` | CLI: LAN/public modes, prints URL + QR |
 
@@ -167,7 +171,7 @@ Such tools take over all traffic and often cut cloudflared's tunnel-edge connect
 ```sh
 npm install
 node client/build.mjs   # rebuild after editing client/
-npm test                # proxy / auth / compression / tunnel / service / RPC (40 tests)
+npm test                # proxy / auth / compression / tunnel / service / RPC / settings (68 tests)
 ```
 
 ## 🤝 Credits

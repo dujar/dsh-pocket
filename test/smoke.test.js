@@ -151,3 +151,13 @@ test('工作副本的更新横幅：只提示 + 对比链接，没有更新按�
   const idx = src.indexOf('linked ? ');
   assert.ok(idx > 0 && src.slice(idx, idx + 400).includes('createElement)("a"'), 'linked 分支渲染链接而不是按钮');
 });
+
+test('client bundle：status 访问必须可选链（回归：上游 1.9.0 白屏——首次渲染 status=null 时裸 status.lanAuthEnabled 抛 TypeError）', async () => {
+  // load() 是异步的：首次渲染时 status 为 null。局域网密码开关渲染在 lanUrl 安全分支之外，
+  // 上游 1.9.0 在这里裸访问 status.lanAuthEnabled → React 整树崩溃 → 设置页白屏（见 upstream 9cffedd）。
+  // 我们的实现一开始就走 status?.lanAuthEnabled；这条测试挡住它退回去（esbuild 原样保留 ?.）。
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../client/client.js', import.meta.url), 'utf8');
+  assert.ok(!src.includes('status.lanAuthEnabled'), 'bundle 不允许裸 status.lanAuthEnabled（必须可选链）');
+  assert.ok(src.includes('status?.lanAuthEnabled'), 'bundle 存在可选链访问');
+});

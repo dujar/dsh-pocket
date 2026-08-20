@@ -314,6 +314,55 @@ var TAB_CSS = `
   padding: 4px 0;
 }
 
+/* \u5C40\u57DF\u7F51\u5BC6\u7801\u5F00\u5173\uFF08issue #24\uFF09\uFF1A\u4E24\u9897\u80F6\u56CA\u7684\u5206\u6BB5\u63A7\u4EF6\u3002\u4E0A\u6E38\u7528\u7684\u662F\u4E24\u9897\u72EC\u7ACB\u6309\u94AE\uFF0C
+   \u9009\u4E2D\u6001\u9760\u80CC\u666F\u8272\u533A\u5206\u2014\u2014\u5206\u6BB5\u63A7\u4EF6\u80FD\u540C\u65F6\u8868\u8FBE\u300C\u4E8C\u9009\u4E00\u300D\u548C\u300C\u73B0\u5728\u9009\u7684\u662F\u54EA\u4E2A\u300D\u3002 */
+.dshp-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-module-platform, #f3f4f6);
+  border: 1px solid var(--dsw-alias-border-l2, #e5e7eb);
+  flex: none;
+}
+.dshp-seg-btn {
+  appearance: none;
+  border: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #8b93a1);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.22,1,.36,1), color .15s cubic-bezier(.22,1,.36,1);
+}
+.dshp-seg-btn:hover:not(:disabled) { color: var(--dsw-alias-label-primary, inherit); }
+.dshp-seg-btn:focus-visible { outline: 2px solid var(--dsw-alias-border-l3, #d1d5db); outline-offset: 1px; }
+.dshp-seg-btn--active {
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+/* \u5173\u6389\u5BC6\u7801\u662F\u628A\u95E8\u5F00\u7740\uFF0C\u7528\u8B66\u793A\u8272\u8BF4\u6E05\u695A\u4EE3\u4EF7\u2014\u2014\u4E0D\u80FD\u548C\u666E\u901A\u8BF4\u660E\u6587\u5B57\u957F\u4E00\u6837\u3002 */
+.dshp-seg-btn--active.dshp-seg-btn--off {
+  color: var(--dsw-alias-state-warn-primary, #b45309);
+}
+.dshp-notice-warn {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  background: var(--dsw-alias-state-warn-fill, #fef3c7);
+  color: var(--dsw-alias-state-warn-primary, #b45309);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dshp-btn { transition: none; }
   .dshp-btn-primary:active:not(:disabled) { transform: none; }
@@ -346,6 +395,7 @@ var POCKET_ENDPOINTS = Object.freeze({
   tunnelStop: "tunnel.stop",
   version: "pocket.version",
   lanTokenRefresh: "token.lanRefresh",
+  lanAuthSetEnabled: "lanAuth.setEnabled",
   update: "pocket.update",
   restart: "pocket.restart"
 });
@@ -1631,6 +1681,11 @@ var zh2 = {
   currentToLatest: "\u5F53\u524D v{current} \u2192 \u6700\u65B0 v{latest}",
   pinLabel: "\u{1F510} \u5C40\u57DF\u7F51\u5BC6\u7801",
   pinScope: "\u624B\u673A\u5728\u540C\u4E00 WiFi \u4E0B\u6253\u5F00\u94FE\u63A5\u65F6\u8981\u8F93\u5B83\uFF1B\u4E00\u76F4\u6709\u6548\uFF0C\u70B9\u300C\u5237\u65B0\u300D\u624D\u6362",
+  /** 局域网访问密码开关（issue #24，port 自上游 b3f33d0）。 */
+  lanAuthLabel: "\u5C40\u57DF\u7F51\u8BBF\u95EE\u5BC6\u7801",
+  lanAuthOn: "\u5F00",
+  lanAuthOff: "\u5173",
+  lanAuthOffNotice: "\u{1F513} \u5BC6\u7801\u5DF2\u5173\u95ED\uFF1A\u540C\u4E00\u7F51\u7EDC\u4E0B\u7684\u8BBE\u5907\u626B\u7801\u5373\u53EF\u76F4\u8FDE\u3002\u516C\u7F51\u94FE\u63A5\u4E0D\u53D7\u5F71\u54CD\uFF0C\u4ECD\u7136\u8981\u5BC6\u7801\u3002",
   refresh: "\u5237\u65B0",
   publicPinLabel: "\u{1F510} \u516C\u7F51\u5BC6\u7801",
   publicPinScope: "\u516C\u7F51\u94FE\u63A5\u5355\u72EC\u4E00\u628A\u5BC6\u7801\uFF0C\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u81EA\u52A8\u6362\u65B0\uFF08\u4E0E\u5C40\u57DF\u7F51\u5BC6\u7801\u4E92\u4E0D\u5F71\u54CD\uFF09",
@@ -1686,6 +1741,10 @@ var en2 = {
   currentToLatest: "Current v{current} \u2192 Latest v{latest}",
   pinLabel: "\u{1F510} LAN PIN",
   pinScope: "Entered on the phone when it opens the link over Wi-Fi; stays valid until you refresh it",
+  lanAuthLabel: "LAN access PIN",
+  lanAuthOn: "On",
+  lanAuthOff: "Off",
+  lanAuthOffNotice: "\u{1F513} PIN is off \u2014 any device on this network can scan and connect. The public link is unaffected and still requires its PIN.",
   refresh: "Refresh",
   publicPinLabel: "\u{1F510} Public PIN",
   publicPinScope: "The public link has its own PIN, re-rolled every time you start the tunnel (the LAN PIN is untouched)",
@@ -1855,6 +1914,15 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       setError(err?.message ?? String(err));
     }
   };
+  const setLanAuth = async (on) => {
+    try {
+      const r = await call(POCKET_ENDPOINTS.lanAuthSetEnabled, { on });
+      setStatus((s) => ({ ...s, lanAuthEnabled: r.lanAuthEnabled }));
+      setError(null);
+    } catch (err) {
+      setError(err?.message ?? String(err));
+    }
+  };
   const restartPocket = async () => {
     setUpdateInfo((u) => ({ ...u, restarting: true, startedAt: Date.now() }));
     try {
@@ -1921,6 +1989,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       setTabPicked(true);
     } else if (lanUrl) setTabPicked(true);
   }, [tabPicked, tunnelUrl, lanUrl]);
+  const lanAuthOn = status?.lanAuthEnabled !== false;
   const pill = !updateInfo ? null : updateInfo.updating ? { text: t("pillUpdating"), busy: true } : updateInfo.restarting ? { text: t("restarting"), busy: true } : updateInfo.result === "fail" ? { text: t("pillFailed"), tone: "err" } : updateInfo.updated || updateInfo.result === "ok" ? { text: t("pillRestart"), tone: "ok" } : { text: t("updateHint") };
   const UpdateActions = () => {
     if (!updateInfo) return null;
@@ -1978,8 +2047,30 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     { style: styles.panelInner },
     (0, import_react3.createElement)("img", { src: status.lanQr, alt: "LAN QR", style: styles.qr }),
     (0, import_react3.createElement)(UrlRow, { url: lanUrl, t }),
-    status.lanToken ? (0, import_react3.createElement)(PinRow, { label: t("pinLabel"), pin: status.lanToken, hint: t("pinScope"), t, onRefresh: refreshLanPin }) : null,
-    (0, import_react3.createElement)("div", { style: styles.hint }, t("lanHint"))
+    lanAuthOn && status.lanToken ? (0, import_react3.createElement)(PinRow, { label: t("pinLabel"), pin: status.lanToken, hint: t("pinScope"), t, onRefresh: refreshLanPin }) : null,
+    lanAuthOn ? (0, import_react3.createElement)("div", { style: styles.hint }, t("lanHint")) : (0, import_react3.createElement)("div", { className: "dshp-notice-warn" }, t("lanAuthOffNotice")),
+    // 开关放在最后：它是设置，不是这个面板的主角（顺序同上游 4cdd3ec）
+    (0, import_react3.createElement)(
+      "div",
+      { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 4 } },
+      (0, import_react3.createElement)("span", { style: { fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)" } }, t("lanAuthLabel")),
+      (0, import_react3.createElement)(
+        "div",
+        { className: "dshp-seg", role: "group", "aria-label": t("lanAuthLabel") },
+        (0, import_react3.createElement)("button", {
+          type: "button",
+          className: `dshp-seg-btn ${lanAuthOn ? "dshp-seg-btn--active" : ""}`,
+          "aria-pressed": lanAuthOn,
+          onClick: () => setLanAuth(true)
+        }, t("lanAuthOn")),
+        (0, import_react3.createElement)("button", {
+          type: "button",
+          className: `dshp-seg-btn dshp-seg-btn--off ${lanAuthOn ? "" : "dshp-seg-btn--active"}`,
+          "aria-pressed": !lanAuthOn,
+          onClick: () => setLanAuth(false)
+        }, t("lanAuthOff"))
+      )
+    )
   );
   const PublicContent = () => {
     if (!tunnelUrl) {

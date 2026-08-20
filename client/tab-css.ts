@@ -235,6 +235,55 @@ export const TAB_CSS = `
   padding: 4px 0;
 }
 
+/* 局域网密码开关（issue #24）：两颗胶囊的分段控件。上游用的是两颗独立按钮，
+   选中态靠背景色区分——分段控件能同时表达「二选一」和「现在选的是哪个」。 */
+.dshp-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-module-platform, #f3f4f6);
+  border: 1px solid var(--dsw-alias-border-l2, #e5e7eb);
+  flex: none;
+}
+.dshp-seg-btn {
+  appearance: none;
+  border: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #8b93a1);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.22,1,.36,1), color .15s cubic-bezier(.22,1,.36,1);
+}
+.dshp-seg-btn:hover:not(:disabled) { color: var(--dsw-alias-label-primary, inherit); }
+.dshp-seg-btn:focus-visible { outline: 2px solid var(--dsw-alias-border-l3, #d1d5db); outline-offset: 1px; }
+.dshp-seg-btn--active {
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+/* 关掉密码是把门开着，用警示色说清楚代价——不能和普通说明文字长一样。 */
+.dshp-seg-btn--active.dshp-seg-btn--off {
+  color: var(--dsw-alias-state-warn-primary, #b45309);
+}
+.dshp-notice-warn {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  background: var(--dsw-alias-state-warn-fill, #fef3c7);
+  color: var(--dsw-alias-state-warn-primary, #b45309);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dshp-btn { transition: none; }
   .dshp-btn-primary:active:not(:disabled) { transform: none; }

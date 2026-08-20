@@ -184,6 +184,19 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     }
   };
 
+  // 局域网访问密码开关（issue #24）：默认开启；关掉后同网段设备扫码直连（公网不受影响）。
+  // status 可能还是 null（首次渲染），一律走可选链——上游 1.9.0 就是在这里裸取 status.lanAuthEnabled
+  // 白屏了一整个版本（见 upstream 9cffedd）。
+  const setLanAuth = async (on) => {
+    try {
+      const r = await call(POCKET_ENDPOINTS.lanAuthSetEnabled, { on });
+      setStatus((s) => ({ ...s, lanAuthEnabled: r.lanAuthEnabled }));
+      setError(null);
+    } catch (err) {
+      setError(err?.message ?? String(err));
+    }
+  };
+
   const restartPocket = async () => {
     setUpdateInfo((u) => ({ ...u, restarting: true, startedAt: Date.now() }));
     try {
@@ -260,6 +273,8 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
 
   // 徽标文案跟着更新流程走：原来无论「更新中」还是「更新失败」都写「有新版本」，
   // 折叠状态下等于整段流程没有任何反馈。
+  const lanAuthOn = status?.lanAuthEnabled !== false; // 默认开启：字段缺失/status 未到都按「要密码」
+
   const pill = !updateInfo ? null
     : updateInfo.updating ? { text: t('pillUpdating'), busy: true }
     : updateInfo.restarting ? { text: t('restarting'), busy: true }
@@ -339,10 +354,30 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       : h('div', { style: styles.panelInner },
         h('img', { src: status.lanQr, alt: 'LAN QR', style: styles.qr }),
         h(UrlRow, { url: lanUrl, t }),
-        status.lanToken
+        lanAuthOn && status.lanToken
           ? h(PinRow, { label: t('pinLabel'), pin: status.lanToken, hint: t('pinScope'), t, onRefresh: refreshLanPin })
           : null,
-        h('div', { style: styles.hint }, t('lanHint')),
+        lanAuthOn
+          ? h('div', { style: styles.hint }, t('lanHint'))
+          : h('div', { className: 'dshp-notice-warn' }, t('lanAuthOffNotice')),
+        // 开关放在最后：它是设置，不是这个面板的主角（顺序同上游 4cdd3ec）
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 } },
+          h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)' } }, t('lanAuthLabel')),
+          h('div', { className: 'dshp-seg', role: 'group', 'aria-label': t('lanAuthLabel') },
+            h('button', {
+              type: 'button',
+              className: `dshp-seg-btn ${lanAuthOn ? 'dshp-seg-btn--active' : ''}`,
+              'aria-pressed': lanAuthOn,
+              onClick: () => setLanAuth(true),
+            }, t('lanAuthOn')),
+            h('button', {
+              type: 'button',
+              className: `dshp-seg-btn dshp-seg-btn--off ${lanAuthOn ? '' : 'dshp-seg-btn--active'}`,
+              'aria-pressed': !lanAuthOn,
+              onClick: () => setLanAuth(false),
+            }, t('lanAuthOff')),
+          ),
+        ),
       )
   );
 

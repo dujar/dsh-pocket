@@ -109,6 +109,43 @@ test('service：startProxy → 局域网状态（含二维码）；startTunnel �
   await service.dispose();
 });
 
+test('RPC：局域网密码开关（issue #24）——status 带状态，setEnabled 落盘并回读', async () => {
+  const internals = stubInternals();
+  const service = createPocketService({ dshPort: 3080, port: 3081, internals });
+  const conn = fakeCtxConnection();
+  let enabled = true; // 站在 lib/settings.mjs 的位置，验证 RPC 到存储这一段接得上
+  installPocketRpc({ connection: conn }, {
+    service,
+    log: { error() {}, warn() {} },
+    getLanAuthEnabled: () => enabled,
+    setLanAuthEnabled: (on) => { enabled = on; return enabled; },
+  });
+  await service.startProxy();
+
+  const s1 = await conn.handler(POCKET_ENDPOINTS.status, {});
+  assert.equal(s1.value.lanAuthEnabled, true, 'status 默认带开启状态');
+
+  const off = await conn.handler(POCKET_ENDPOINTS.lanAuthSetEnabled, { on: false });
+  assert.equal(off.ok, true);
+  assert.equal(off.value.lanAuthEnabled, false, '关闭后返回新状态');
+  const s2 = await conn.handler(POCKET_ENDPOINTS.status, {});
+  assert.equal(s2.value.lanAuthEnabled, false, 'status 读到关闭状态');
+
+  const on = await conn.handler(POCKET_ENDPOINTS.lanAuthSetEnabled, { on: true });
+  assert.equal(on.value.lanAuthEnabled, true, '可以再开回来');
+
+  // 没接存储时不能假装成功——设置页要能看到失败，而不是点了没反应
+  const conn2 = fakeCtxConnection();
+  installPocketRpc({ connection: conn2 }, { service, log: { error() {}, warn() {} } });
+  const s3 = await conn2.handler(POCKET_ENDPOINTS.status, {});
+  assert.equal(s3.value.lanAuthEnabled, true, '未接开关时按「要密码」上报（安全默认）');
+  const bad = await conn2.handler(POCKET_ENDPOINTS.lanAuthSetEnabled, { on: false });
+  assert.equal(bad.ok, false, '未接存储时明确失败');
+  assert.equal(bad.error.code, 'bad-request');
+
+  await service.dispose();
+});
+
 test('RPC：status / tunnel.start / tunnel.stop / 未知端点', async () => {
   const internals = stubInternals();
   const service = createPocketService({ dshPort: 3080, port: 3081, internals });

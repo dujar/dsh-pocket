@@ -340,6 +340,20 @@ test('压缩：大 JSON 响应流式 gzip（客户端解压内容一致）；SSE
     });
     assert.equal(raw4.headers['content-encoding'], undefined, '无 Accept-Encoding 不压缩');
     assert.equal(raw4.body.toString('utf8'), big, '明文透传');
+
+    // 5) Accept-Encoding: gzip, br → 优先 brotli（quality 6），可解压且内容一致
+    const raw5 = await new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port: proxy.port, path: '/api/session.history', headers: { 'Accept-Encoding': 'gzip, br' } }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(raw5.headers['content-encoding'], 'br', 'br 优先于 gzip');
+    assert.ok(!(raw5.body[0] === 0x1f && raw5.body[1] === 0x8b), '不是 gzip 字节');
+    assert.equal(zlib.brotliDecompressSync(raw5.body).toString('utf8'), big, 'brotli 解压后内容一致');
   } finally {
     await proxy.close();
     await new Promise((r) => up.close(r));
@@ -524,6 +538,30 @@ test('访问认证（v1.8）：局域网来源也要 PIN；lanRequiresPin:false 
   });
   assert.equal(r3, 200, 'lanRequiresPin:false 局域网免密码');
   await proxy2.close();
+
+  // 4) lanRequiresPin 传函数（issue #24 的设置页开关）：每次请求现读，改完立刻生效。
+  //    上游把这个开关做成了 auth.isProtected(host)——按 Host 头决定要不要密码。
+  //    我们不能那样做：Host 由请求方控制，「要不要钥匙」只能看 TCP 来源。
+  let lanPin = true;
+  const proxy3 = await createPocketProxy({
+    port: 0, host: '0.0.0.0',
+    upstream: { host: '127.0.0.1', port: up.address().port },
+    auth: { getToken: () => TOKEN, lanRequiresPin: () => lanPin },
+  });
+  const hit = (hostHeader) => new Promise((resolve, reject) => {
+    const req = http.request({ host: lanIp, port: proxy3.port, path: '/api/hello', headers: { Host: hostHeader, Accept: 'application/json' } }, (res) => {
+      res.resume(); res.on('end', () => resolve(res.statusCode));
+    });
+    req.setTimeout(4000, () => req.destroy(new Error('connect timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+  assert.equal(await hit(lanIp + ':' + proxy3.port), 401, '开关开着：局域网仍要 PIN');
+  lanPin = false; // 用户在设置页点了「关闭」——代理没有重启
+  assert.equal(await hit(lanIp + ':' + proxy3.port), 200, '开关关掉立刻生效，不用重启代理');
+  // 5) 关掉的只是局域网：伪造公网 Host 不会顺带免密（Host 永远不能放宽门槛）
+  assert.equal(await hit('abc.trycloudflare.com'), 401, '公网 Host 不受局域网开关影响，仍要 PIN');
+  await proxy3.close();
   await new Promise((r) => up.close(r));
 });
 

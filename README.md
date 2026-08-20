@@ -43,12 +43,12 @@ DSH Pocket 就是干这个的：**装上它，手机扫个码，就能实时看�
 |---|---|
 | 📶 局域网扫码 | 装好即用：设置 → Pocket，打开就有局域网二维码，手机连同一 WiFi 扫码即开 |
 | 🌐 公网扫码（人在外面） | 点「开启公网访问」→ cloudflared 隧道 → 出公网二维码，4G/任何网络都能访问 |
-| 🔐 访问密码 | 局域网与公网**各一把** 8 位数字密码（本机浏览器免密码）：局域网密码常驻、可在设置页点「刷新」换新；公网密码每次开启公网自动换新，旧链接立即作废 |
+| 🔐 访问密码 | 局域网与公网**各一把** 8 位数字密码（本机浏览器免密码）：局域网密码常驻、可在设置页点「刷新」换新，也可**一键关闭**（关闭后局域网扫码直连）；公网密码每次开启公网自动换新，旧链接立即作废，**不受开关影响** |
 | 🌍 多语言 | 全部界面**与终端日志**跟随 DSH 的全局语言选择（设置 → 语言，中文 / English）——包括手机上的访问密码页；没显式选过语言时，界面跟浏览器、日志跟系统 locale |
 | 🛡️ 下载校验 | cloudflared 二进制按 GitHub 官方 SHA-256 逐字节校验，镜像只是搬运工 |
 | ⚡ 实时同步 | 流式输出走 WebSocket 全透传——**电脑上在输出，手机上同步在滚**，可双向操作 |
 | 📱 移动端适配 | 窄屏自动变抽屉布局（移植 dsh-web-mobile，MIT）：侧栏抽屉、会话全宽、状态栏安全区、触控优化 |
-| 🗜️ 传输压缩 | 大 JSON 响应自动 gzip/brotli（长会话 17MB → ~1.3MB），手机加载更快、更省流量 |
+| 🗜️ 传输压缩 | 大 JSON 响应自动 gzip/brotli（长会话 17MB → ~1MB）；brotli 走质量 6——默认的 q11 压 17MB 要 40 秒，手机直接超时，q6 约 130ms 且输出更小 |
 | 🔁 隧道自动恢复 | DSH 重启后自动重新拉起之前开着的公网隧道，无需手动重开 |
 | 🧩 零依赖安装 | 一个 npm 包、一个设置页，没有核心/适配器要分开装；无需账号、无需服务器 |
 
@@ -79,6 +79,8 @@ npx @deepseek-ai/dsh web
 
 设置 → **Pocket** → 手机扫「📶 局域网」二维码 → 输入 **8 位访问密码** → 打开的就是电脑上的 DSH，实时同步。
 
+> 局域网密码**默认开启**（安全优先）。只有自己用、嫌每次输麻烦的话，可以在局域网标签页把「局域网访问密码」切到**关**——之后同一网络下扫码直连、无需密码。**公网始终要密码，不受这个开关影响。**
+
 ### 公网（人在外面）
 
 同一页点「**开启公网访问**」→ 等隧道建立（首次会下载 cloudflared，macOS/Linux 走清华镜像秒下；下载文件按官方 SHA-256 校验）→ 手机扫「🌐 公网」二维码 → 打开链接**输入 8 位访问密码**（密码显示在设置页公网区块，**每次开启公网变新**）→ 人在外面（4G/公司网）也能访问。
@@ -88,6 +90,7 @@ npx @deepseek-ai/dsh web
 ## ⚠️ 安全（必读）
 
 - **DSH 能执行你电脑上的代码**。**局域网与公网都需要 8 位数字密码**（本机浏览器免密码；登录后种会话 cookie，12 小时有效）
+- 局域网密码可在设置页关闭（默认开启）。关闭后**同一网络内的任何设备**扫码即可直连——公用 WiFi 下别关。开关状态存 `$DSH_HOME/dsh-pocket/settings.json`，改动会立即作废已登录会话
 - 密码暴力破解防护：**同一 IP 连续失败指数退避，超过阈值锁定 15 分钟**
 - **DNS rebinding 防护**：代理校验 `Host` 头，只放行本机地址 / `localhost` / `*.trycloudflare.com`（或环境变量 `DSH_POCKET_ALLOWED_HOSTS` 列出的域名）——任意网页都拿不到「经代理进 DSH」的同源读权限
 - cloudflared 下载文件**按官方 SHA-256 逐字节校验**后才执行；国内加速镜像只是 CDN，给错一个字节都会被拒
@@ -156,10 +159,11 @@ npx @deepseek-ai/dsh web
 | 文件 | 说明 |
 |---|---|
 | `lib/index.js` | 插件入口：自动起代理 + 注册 RPC + 公网访问密码管理（8 位数字，每次开启变新）+ 桌面端环境适配 |
+| `lib/settings.mjs` | 设置持久化：局域网密码开关（默认开启）存 `$DSH_HOME/dsh-pocket/settings.json` |
 | `lib/service.mjs` | 服务：代理生命周期（端口自适应）、公网隧道（自动恢复）、状态快照（含二维码） |
 | `lib/proxy.mjs` | 改头反向代理：Host/Origin → loopback，HTTP + WebSocket 透传 + polyfill 注入 + gzip/brotli 压缩 + 公网访问令牌认证 |
 | `lib/tunnel.mjs` | cloudflared：多镜像源下载（清华优先）/自适应多线程/启动/解析公网 URL（HTTP/2） |
-| `lib/web-rpc.js` | loopback RPC：`status` / `tunnel.start` / `tunnel.stop` / `version` / `update` / `restart` |
+| `lib/web-rpc.js` | loopback RPC：`status` / `tunnel.start` / `tunnel.stop` / `token.lanRefresh` / `lanAuth.setEnabled` / `version` / `update` / `restart` |
 | `client/` | 设置页「手机访问」+ 移动端适配（dsh-web-mobile 移植） |
 | `bin/dsh-pocket.mjs` | CLI：局域网/公网模式，打印 URL + 二维码 |
 
@@ -168,7 +172,7 @@ npx @deepseek-ai/dsh web
 ```sh
 npm install
 node client/build.mjs   # 改 client/ 后重新打包
-npm test                # 代理 / 认证 / 压缩 / 隧道 / 服务 / RPC（40 测试）
+npm test                # 代理 / 认证 / 压缩 / 隧道 / 服务 / RPC / 设置（68 测试）
 ```
 
 ## 🤝 致谢
