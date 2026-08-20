@@ -25,13 +25,16 @@ const inject = ['slots', 'connection', 'layout', 'locale', 'sessionLogDownload']
 // 按钮 md=36px 胶囊形 / sm=28px；品牌色 --dsw-alias-brand-primary；
 // hover 走 --dsw-alias-button-*-hover；间距 4px 栅格；正文 13px。
 const styles = {
-  card: { background: 'var(--dsw-alias-bg-layer-1,#fff)', border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', borderRadius: 12, padding: '16px 20px', maxWidth: 480 },
+  card: { background: 'var(--dsw-alias-bg-layer-1,#fff)', border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', borderRadius: 12, padding: '16px 20px', maxWidth: 480, marginInline: 'auto' },
   block: { borderTop: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', marginTop: 16, paddingTop: 16 },
   muted: { color: 'var(--dsw-alias-label-tertiary,#8b93a1)', fontSize: 12, lineHeight: 1.5 },
   code: { fontFamily: 'ui-monospace,Menlo,monospace', fontSize: 12, wordBreak: 'break-all', margin: '6px 0 10px', color: 'var(--dsw-alias-label-primary,inherit)' },
   // 按钮的形状与 hover/focus/disabled 状态都在 client/tab-css.ts（内联 style 写不出状态）
   qr: { width: 220, height: 220, borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', margin: '8px 0' },
   warn: { color: 'var(--dsw-alias-state-warn-primary,#b45309)', fontSize: 12, lineHeight: 1.5 },
+  // 面板内部：两个标签共用同一套居中列布局，切换时版面不变，只换内容
+  panelInner: { width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 },
+  hint: { color: 'var(--dsw-alias-label-tertiary,#8b93a1)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' },
 };
 
 /** 复制按钮：点完给 1.6 秒的「已复制」回执——没有回执的复制等于没反馈。 */
@@ -58,6 +61,21 @@ function UrlRow({ url, t }) {
   );
 }
 
+/** 密码行：局域网与公网共用同一份排版——同一个东西不该在两个标签里长得不一样。
+    动作按钮靠 marginLeft:auto 钉在右侧，公网少一颗「刷新」也不会让复制按钮换位置。 */
+function PinRow({ label, pin, hint, t, onRefresh }) {
+  return h('div', { className: 'dshp-pin-row', style: { width: '100%' }, title: hint },
+    h('span', { style: { fontWeight: 600, fontSize: 13, flex: 'none' } }, label),
+    h('span', { className: 'dshp-pin' }, String(pin).replace(/(\d{4})(\d{4})/, '$1 $2')),
+    h('div', { style: { display: 'flex', gap: 6, marginLeft: 'auto', flex: 'none' } },
+      h(CopyButton, { text: pin, t }),
+      onRefresh
+        ? h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-sm', onClick: onRefresh }, t('refresh'))
+        : null,
+    ),
+  );
+}
+
 function PocketSettingsTab({ rpcCall, t, locale }) {
   // 语言切换 → 快照 revision 变化 → 重渲染（t 本身是稳定引用，调用时读当前语言）
   useSyncExternalStore(
@@ -73,6 +91,9 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const [isDesktop, setIsDesktop] = useState(false); // DSH Desktop（Electron）环境：更新/重启由桌面版管理
   const [linked, setLinked] = useState(false); // 从本地工作副本（link: 的 checkout）运行：一键更新会顶掉软链
   const [now, setNow] = useState(Date.now()); // 每秒 tick，驱动倒计时
+  const [updateExpanded, setUpdateExpanded] = useState(false); // 更新详情是否展开
+  const [activeTab, setActiveTab] = useState('lan'); // 当前选中的连接标签：'lan' | 'public'
+  const [tabPicked, setTabPicked] = useState(false); // 标签是否已由用户/首屏状态定过
 
   // 进行中操作的「已等待 X 秒」倒计时
   useEffect(() => {
@@ -101,6 +122,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         // 然后自动刷新页面加载新代码——不用用户手动刷新
         setRestartNotice(true);
         setUpdateInfo(null);
+        setUpdateExpanded(false);
         if (!sessionStorage.getItem('dshp-auto-reloaded')) {
           sessionStorage.setItem('dshp-auto-reloaded', '1');
           setTimeout(() => { try { location.reload(); } catch { /* 忽略 */ } }, 2000);
@@ -156,6 +178,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     try {
       const r = await call(POCKET_ENDPOINTS.lanTokenRefresh, {});
       setStatus((s) => ({ ...s, lanToken: r.lanToken }));
+      setError(null);
     } catch (err) {
       setError(err?.message ?? String(err));
     }
@@ -222,25 +245,186 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const tunnelStateDetail = tunnelState?.detail ?? '';
   const tunnelStateStarted = tunnelState?.startedAt ?? null;
 
+  // 标签上的状态点：不点进去也知道公网开没开——整页唯一真正会变的状态就是它。
+  const lanDot = lanUrl ? 'on' : 'off';
+  const publicDot = tunnelUrl ? 'on' : (busy || tunnelStarting) ? 'busy' : tunnelPhase === 'error' ? 'err' : 'off';
+  const dotLabel = (s) => (s === 'on' ? t('stateReady') : s === 'busy' ? t('stateStarting') : s === 'err' ? t('stateError') : t('stateOff'));
+
+  // 首屏落点：公网已经开着就直接进公网标签（否则要点一下才看得到自己开过的东西）。
+  // 只在用户还没自己点过标签时生效——之后一切以用户的选择为准。
+  useEffect(() => {
+    if (tabPicked) return;
+    if (tunnelUrl) { setActiveTab('public'); setTabPicked(true); }
+    else if (lanUrl) setTabPicked(true);
+  }, [tabPicked, tunnelUrl, lanUrl]);
+
+  // 徽标文案跟着更新流程走：原来无论「更新中」还是「更新失败」都写「有新版本」，
+  // 折叠状态下等于整段流程没有任何反馈。
+  const pill = !updateInfo ? null
+    : updateInfo.updating ? { text: t('pillUpdating'), busy: true }
+    : updateInfo.restarting ? { text: t('restarting'), busy: true }
+    : updateInfo.result === 'fail' ? { text: t('pillFailed'), tone: 'err' }
+    : (updateInfo.updated || updateInfo.result === 'ok') ? { text: t('pillRestart'), tone: 'ok' }
+    : { text: t('updateHint') };
+
+  // ── 更新按钮组（提取出来，标题栏和展开区共用）───────────────────────
+  const UpdateActions = () => {
+    if (!updateInfo) return null;
+    const showActions = !linked && updateInfo.result !== 'ok';
+    return h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+      h('span', { style: { fontWeight: 600, fontSize: 13 } },
+        linked && updateInfo.result !== 'ok' && !updateInfo.updated
+          ? t('upstreamAvailable', { version: updateInfo.latest })
+          : updateInfo.updated
+          ? t('updatedRestart', { version: updateInfo.current })
+          : updateInfo.result === 'ok'
+            ? (updateInfo.autoRestart ? t('updatedRestarting', { version: updateInfo.latest }) : t('updated', { version: updateInfo.latest }))
+            : t('updateAvailable', { version: updateInfo.latest })),
+      linked
+        ? h('a', {
+          href: `https://github.com/shaobeichen/dsh-pocket/compare/v${updateInfo.current}...v${updateInfo.latest}`,
+          target: '_blank',
+          rel: 'noreferrer',
+          style: { fontSize: 12, color: 'var(--dsw-alias-brand-primary,#4f6ef7)', textDecoration: 'underline', flex: 'none' },
+        }, t('upstreamCompare'))
+        : showActions
+        ? h('button', {
+          type: 'button',
+          className: updateInfo.updating ? 'dshp-btn dshp-btn-primary dshp-btn-loading' : 'dshp-btn dshp-btn-primary',
+          onClick: runUpdate,
+          disabled: updateInfo.updating,
+        },
+          updateInfo.updating ? h('span', { className: 'dshp-spinner' }) : null,
+          updateInfo.updating ? t('updating') : t('updateTo', { version: updateInfo.latest }))
+        : updateInfo.restarting
+        ? h('button', {
+          type: 'button',
+          className: 'dshp-btn dshp-btn-ghost dshp-btn-loading',
+          disabled: true,
+        }, h('span', { className: 'dshp-spinner' }), t('restarting'))
+        : h('button', {
+          type: 'button',
+          className: 'dshp-btn dshp-btn-primary',
+          onClick: restartPocket,
+          disabled: updateInfo.restarting,
+        },
+          updateInfo.restarting ? h('span', { className: 'dshp-spinner' }) : null,
+          updateInfo.restarting ? t('restarting') : t('restartNow')),
+    );
+  };
+
+  const UpdateDetail = () => {
+    if (!updateInfo) return null;
+    return h('div', { style: { ...styles.muted, marginTop: 4, fontSize: 11 } },
+      linked
+        ? t('upstreamLinked')
+        : updateInfo.updating
+        ? t('updatingDetail', { seconds: elapsed(updateInfo.startedAt) })
+        : updateInfo.restarting
+        ? t('restartingDetail', { seconds: elapsed(updateInfo.startedAt) })
+        : updateInfo.result === 'ok'
+        ? (updateInfo.autoRestart ? t('updatedAutoDetail') : t('updatedManualDetail'))
+        : updateInfo.result === 'fail'
+        ? t('updateFailed', { message: updateInfo.output || '?' })
+        : t('currentToLatest', { current: updateInfo.current, latest: updateInfo.latest }));
+  };
+
+  // ── LAN tab 内容 ──────────────────────────────────────────────────
+  // 顺序刻意和公网面板一模一样：二维码 → 地址 → 密码 → 一句说明。
+  // 这也是真实操作顺序（先扫码或复制链接，手机才会问密码），两个标签来回切时
+  // 眼睛不用重新找东西。密码的适用范围收进 title，不再多占一行和 lanHint 说重话。
+  const LanContent = () => (
+    !lanUrl
+      ? h('div', { style: styles.muted }, t('proxyStarting'))
+      : h('div', { style: styles.panelInner },
+        h('img', { src: status.lanQr, alt: 'LAN QR', style: styles.qr }),
+        h(UrlRow, { url: lanUrl, t }),
+        status.lanToken
+          ? h(PinRow, { label: t('pinLabel'), pin: status.lanToken, hint: t('pinScope'), t, onRefresh: refreshLanPin })
+          : null,
+        h('div', { style: styles.hint }, t('lanHint')),
+      )
+  );
+
+  // ── Public tab 内容 ───────────────────────────────────────────────
+  const PublicContent = () => {
+    if (!tunnelUrl) {
+      // 未开启：先说清楚点下去会发生什么（首次要下 20-50MB，等 1-2 分钟很正常），
+      // 再给按钮——否则这里只有一颗蓝色胶囊，点之前无从判断代价
+      return h('div', { style: styles.panelInner },
+        h('div', { style: { ...styles.hint, maxWidth: 320 } }, t('publicIntro')),
+        h('button', {
+          type: 'button',
+          className: busy || tunnelStarting ? 'dshp-btn dshp-btn-primary dshp-btn-loading' : 'dshp-btn dshp-btn-primary',
+          onClick: startTunnel,
+          disabled: busy || tunnelStarting,
+        },
+          busy || tunnelStarting ? h('span', { className: 'dshp-spinner' }) : null,
+          busy || tunnelStarting ? t('starting') : t('startTunnel')),
+        tunnelStarting
+          ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', lineHeight: 1.5 } },
+            tunnelPhase === 'downloading'
+              ? t('downloadingCloudflared', { seconds: elapsed(tunnelStateStarted) })
+              : t('connectingEdge', { seconds: elapsed(tunnelStateStarted) }) + (elapsed(tunnelStateStarted) > 30 ? t('slowHint') : ''))
+          : tunnelPhase === 'error'
+          ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary,#dc2626)', lineHeight: 1.5 } },
+            t('tunnelFailed', { detail: tunnelStateDetail || t('unknownError') }))
+          : null,
+      );
+    }
+    // 已开启——顺序与局域网面板对齐
+    return h('div', { style: styles.panelInner },
+      h('img', { src: status.tunnelQr, alt: 'Tunnel QR', style: styles.qr }),
+      h(UrlRow, { url: tunnelUrl, t }),
+      status.accessToken
+        ? h(PinRow, { label: t('publicPinLabel'), pin: status.accessToken, hint: t('publicPinScope'), t })
+        : null,
+      h('div', { style: styles.hint }, t('tunnelAnywhere')),
+      h('button', {
+        type: 'button',
+        className: 'dshp-btn dshp-btn-ghost',
+        style: { marginTop: 4 },
+        onClick: stopTunnel,
+      }, t('stopTunnel')),
+    );
+  };
+
   return h('div', { style: styles.card },
-    h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+    // ── 标题行 ──────────────────────────────────────────────────────
+    h('div', { style: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 } },
       h('div', null,
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          // 与左侧导航行换上的是同一个手机图标（同一份路径，见 client/phone-icon.ts）
           h(IconPhone16, { size: 18, style: { color: 'var(--dsw-alias-brand-primary,#4f6ef7)', flexShrink: 0 } }),
           h('strong', null, t('title')),
         ),
         h('div', { style: styles.muted }, t('subtitle')),
       ),
-      h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-tertiary,#8b93a1)', textAlign: 'right' } },
-        h('div', { style: { whiteSpace: 'nowrap' } }, t('developer')),
-        h('div', { style: { whiteSpace: 'nowrap' } }, t('starLine')),
-        h('a', { href: 'https://github.com/shaobeichen/dsh-pocket', target: '_blank', rel: 'noreferrer', style: { color: 'var(--dsw-alias-brand-primary,#4f6ef7)', fontSize: 12, lineHeight: 1.6, textDecoration: 'underline' } },
-          t('starLink')),
-      ),
+      // 紧凑更新徽标（桌面端不显示）。详情不再吊在标题右下角——那会把标题挤窄；
+      // 展开的是标题行下面的一整条，宽度够放按钮和一整句说明。
+      !isDesktop && pill
+        ? h('button', {
+          type: 'button',
+          className: `dshp-pill${pill.tone ? ` dshp-pill--${pill.tone}` : ''}`,
+          onClick: () => setUpdateExpanded((e) => !e),
+          'aria-expanded': updateExpanded,
+        },
+          pill.busy
+            ? h('span', { className: 'dshp-spinner', style: { width: 8, height: 8, borderWidth: 1 } })
+            : h('span', { className: `dshp-dot${pill.tone === 'err' ? ' dshp-dot--err' : pill.tone === 'ok' ? ' dshp-dot--on' : ' dshp-dot--busy'}` }),
+          pill.text,
+        )
+        : null,
     ),
 
-    // 桌面端不显示更新/重启横幅（更新由 DSH Desktop 管理），也不需要额外提示
+    // 更新详情：折叠态高度为 0（元素常驻，所以展开真的会动画；之前是条件挂载，
+    // 挂上来就已经是展开态，那套 max-height 过渡从来没播过）
+    !isDesktop && pill
+      ? h('div', { className: `dshp-expand${updateExpanded ? ' dshp-expand--open' : ''}` },
+        h('div', { style: { background: 'var(--dsw-alias-bg-layer-2,#f3f4f6)', borderRadius: 10, padding: '10px 12px', marginTop: 10 } },
+          h(UpdateActions),
+          h(UpdateDetail),
+        ))
+      : null,
 
     // 重启后提示（进程在后台运行，停止方法）——左侧蓝色色条（桌面端不会触发本插件的自重启）
     !isDesktop && restartNotice ? h('div', { style: { ...styles.block, borderLeft: '4px solid var(--dsw-alias-brand-primary,#4f6ef7)', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2,#f3f4f6)', padding: '10px 12px' } },
@@ -248,125 +432,35 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         h('div', { style: { fontWeight: 600, fontSize: 13 } }, t('restarted')),
         h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-sm', onClick: () => setRestartNotice(false) }, t('ok')),
       ),
-      h('div', { style: styles.muted, marginTop: 4, wordBreak: 'break-all' }, t('restartedHint')),
+      h('div', { style: { ...styles.muted, marginTop: 4, wordBreak: 'break-all' } }, t('restartedHint')),
     ) : null,
 
-    // 更新提示——左侧黄色色条（提示有新版本）；单状态：有更新/更新中/已更新自动重启，不并存
-    // 桌面端不渲染（更新由 DSH Desktop 管理）
-    !isDesktop && updateInfo ? h('div', { style: { ...styles.block, borderLeft: '4px solid var(--dsw-alias-state-warn-primary,#b45309)', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2,#f3f4f6)', padding: '10px 12px' } },
-      h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
-        h('div', { style: { fontWeight: 600, fontSize: 13 } },
-          linked && updateInfo.result !== 'ok' && !updateInfo.updated
-            ? t('upstreamAvailable', { version: updateInfo.latest })
-            : updateInfo.updated
-            ? t('updatedRestart', { version: updateInfo.current })
-            : updateInfo.result === 'ok'
-              ? (updateInfo.autoRestart ? t('updatedRestarting', { version: updateInfo.latest }) : t('updated', { version: updateInfo.latest }))
-              : t('updateAvailable', { version: updateInfo.latest })),
-        linked
-          // 工作副本：一键更新会把软链换成 npm 包（本地改动全没），只给「看看改了什么」
-          ? h('a', {
-            href: `https://github.com/shaobeichen/dsh-pocket/compare/v${updateInfo.current}...v${updateInfo.latest}`,
-            target: '_blank',
-            rel: 'noreferrer',
-            style: { fontSize: 12, color: 'var(--dsw-alias-brand-primary,#4f6ef7)', textDecoration: 'underline', flex: 'none' },
-          }, t('upstreamCompare'))
-          : updateInfo.result !== 'ok'
-          ? h('button', { type: 'button', className: updateInfo.updating ? 'dshp-btn dshp-btn-primary dshp-btn-loading' : 'dshp-btn dshp-btn-primary', onClick: runUpdate, disabled: updateInfo.updating },
-            updateInfo.updating ? h('span', { className: 'dshp-spinner' }) : null,
-            updateInfo.updating ? t('updating') : t('updateTo', { version: updateInfo.latest }))
-          : updateInfo.autoRestart
-            ? h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-loading', disabled: true }, h('span', { className: 'dshp-spinner' }), t('restarting'))
-            : h('button', { type: 'button', className: 'dshp-btn dshp-btn-primary', onClick: restartPocket, disabled: updateInfo.restarting },
-              updateInfo.restarting ? h('span', { className: 'dshp-spinner' }) : null,
-              updateInfo.restarting ? t('restarting') : t('restartNow')),
-      ),
-      h('div', { style: styles.muted, marginTop: 4 },
-        linked
-          ? t('upstreamLinked')
-          : updateInfo.updating
-          ? t('updatingDetail', { seconds: elapsed(updateInfo.startedAt) })
-        : updateInfo.restarting
-          ? t('restartingDetail', { seconds: elapsed(updateInfo.startedAt) })
-        : updateInfo.result === 'ok'
-          ? (updateInfo.autoRestart ? t('updatedAutoDetail') : t('updatedManualDetail'))
-        : updateInfo.result === 'fail' ? t('updateFailed', { message: updateInfo.output || '?' })
-        : t('currentToLatest', { current: updateInfo.current, latest: updateInfo.latest })),
-    ) : null,
-
-    // 访问密码：局域网与公网共用同一个，所以放在两个区块之前统一展示。
-    // 回归防线：v1.8 起局域网也要密码，而这里以前只在「公网已开启」时才渲染，
-    // 于是默认状态下手机被要求输一个界面上根本没出现过的密码。
-    status?.lanToken
-      ? h('div', { style: styles.block },
-        h('div', { className: 'dshp-pin-row' },
-          h('div', { style: { fontWeight: 600, fontSize: 13, flex: 'none' } }, t('pinLabel')),
-          h('span', { className: 'dshp-pin' }, String(status.lanToken).replace(/(\d{4})(\d{4})/, '$1 $2')),
-          h(CopyButton, { text: status.lanToken, t }),
+    // ── 统一连接卡片（LAN / Public 标签页）───────────────────────
+    h('div', { className: 'dshp-card', style: { marginTop: 12 } },
+      h('div', { className: 'dshp-tabs', role: 'tablist' },
+        [['lan', t('tabLan'), lanDot], ['public', t('tabPublic'), publicDot]].map(([id, label, dot]) =>
           h('button', {
+            key: id,
             type: 'button',
-            className: 'dshp-btn dshp-btn-ghost dshp-btn-sm',
-            style: { flex: 'none' },
-            onClick: refreshLanPin,
-          }, t('refresh')),
-        ),
-        h('div', { style: { ...styles.muted, marginTop: 6 } }, t('pinScope')),
-      )
-      : null,
-
-    // 局域网
-    h('div', { style: styles.block },
-      h('div', { style: { fontWeight: 600, fontSize: 13 } }, t('lanTitle')),
-      lanUrl
-        ? h('div', null,
-          h('img', { src: status.lanQr, alt: 'LAN QR', style: styles.qr }),
-          h(UrlRow, { url: lanUrl, t }),
-          h('div', { style: styles.muted }, t('lanHint')),
-        )
-        : h('div', { style: styles.muted }, t('proxyStarting')),
-    ),
-
-    // 公网
-    h('div', { style: styles.block },
-      h('div', { style: { fontWeight: 600, fontSize: 13 } }, t('publicTitle')),
-      tunnelUrl
-        ? h('div', null,
-          h('img', { src: status.tunnelQr, alt: 'Tunnel QR', style: styles.qr }),
-          h(UrlRow, { url: tunnelUrl, t }),
-          status.accessToken
-            ? h('div', { className: 'dshp-pin-row', style: { marginBottom: 8 } },
-              h('span', { style: { fontWeight: 600, fontSize: 13, flex: 'none' } }, t('publicPinLabel')),
-              h('span', { className: 'dshp-pin' }, String(status.accessToken).replace(/(\d{4})(\d{4})/, '$1 $2')),
-              h(CopyButton, { text: status.accessToken, t }),
-            )
-            : null,
-          h('div', { style: styles.muted }, t('publicPinScope')),
-          h('div', { style: styles.muted }, t('tunnelAnywhere')),
-          h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost', style: { marginTop: 12 }, onClick: stopTunnel }, t('stopTunnel')),
-        )
-        // 未开启：先说清楚点下去会发生什么（首次要下 20-50MB，等 1-2 分钟很正常），
-        // 再给按钮——否则这里只有一颗蓝色胶囊，点之前无从判断代价
-        : h('div', null,
-          h('div', { style: { marginTop: 6, fontSize: 12, lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary,#6b7280)' } }, t('publicIntro')),
-          h('button', {
-            type: 'button',
-            className: busy || tunnelStarting ? 'dshp-btn dshp-btn-primary dshp-btn-loading' : 'dshp-btn dshp-btn-primary',
-            style: { marginTop: 12 },
-            onClick: startTunnel,
-            disabled: busy || tunnelStarting,
+            role: 'tab',
+            id: `dshp-tab-${id}`,
+            'aria-selected': activeTab === id,
+            'aria-controls': 'dshp-panel',
+            title: `${label} · ${dotLabel(dot)}`,
+            className: `dshp-tab ${activeTab === id ? 'dshp-tab--active' : ''}`,
+            onClick: () => { setActiveTab(id); setTabPicked(true); },
           },
-          busy || tunnelStarting ? h('span', { className: 'dshp-spinner' }) : null,
-          busy || tunnelStarting ? t('starting') : t('startTunnel')),
-          tunnelStarting
-            ? h('div', { style: { marginTop: 8, fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', lineHeight: 1.5 } },
-              tunnelPhase === 'downloading'
-                ? t('downloadingCloudflared', { seconds: elapsed(tunnelStateStarted) })
-                : t('connectingEdge', { seconds: elapsed(tunnelStateStarted) }) + (elapsed(tunnelStateStarted) > 30 ? t('slowHint') : ''))
-            : tunnelPhase === 'error'
-              ? h('div', { style: { marginTop: 8, fontSize: 12, color: 'var(--dsw-alias-state-error-primary,#dc2626)', lineHeight: 1.5 } },
-                t('tunnelFailed', { detail: tunnelStateDetail || t('unknownError') }))
-              : null,
-        ),
+            h('span', { className: `dshp-dot${dot === 'off' ? '' : ` dshp-dot--${dot}`}` }),
+            label)),
+      ),
+      h('div', {
+        className: 'dshp-panel',
+        id: 'dshp-panel',
+        role: 'tabpanel',
+        'aria-labelledby': `dshp-tab-${activeTab}`,
+      },
+        activeTab === 'lan' ? LanContent() : PublicContent(),
+      ),
     ),
 
     error ? h('div', { style: { color: 'var(--dsw-alias-state-error-primary,#dc2626)', fontSize: 12, marginTop: 8 } }, `❌ ${error}`) : null,

@@ -181,10 +181,145 @@ var TAB_CSS = `
 }
 @keyframes dshp-spin { to { transform: rotate(360deg); } }
 
+/* \u2500\u2500 \u7EDF\u4E00\u8FDE\u63A5\u5361\u7247 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+/* \u6807\u9898\u884C\u91CC\u7684\u5C0F\u5FBD\u6807\uFF1A\u6709\u65B0\u7248\u672C\u65F6\u51FA\u73B0\u5728\u6807\u9898\u65C1\uFF0C\u70B9\u51FB\u5C55\u5F00\u8BE6\u60C5\u3002
+   \u7528 <button> \u800C\u4E0D\u662F <span>\uFF1A\u8FD9\u662F\u6574\u9875\u552F\u4E00\u4E00\u4E2A\u300C\u70B9\u4E86\u624D\u770B\u5F97\u5230\u5185\u5BB9\u300D\u7684\u63A7\u4EF6\uFF0C
+   \u952E\u76D8\u8D70\u4E0D\u5230\u5B83 = \u66F4\u65B0\u5165\u53E3\u5BF9\u952E\u76D8\u7528\u6237\u4E0D\u5B58\u5728\u3002 */
+.dshp-pill {
+  appearance: none;
+  border: none;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  background: var(--dsw-alias-state-warn-fill, #fef3c7);
+  color: var(--dsw-alias-state-warn-primary, #b45309);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.22,1,.36,1);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.dshp-pill:hover {
+  background: var(--dsw-alias-state-warn-hover, #fde68a);
+}
+.dshp-pill:focus-visible {
+  outline: 2px solid var(--dsw-alias-border-l3, #d1d5db);
+  outline-offset: 2px;
+}
+/* \u5FBD\u6807\u8DDF\u7740\u66F4\u65B0\u6D41\u7A0B\u6362\u8272\uFF1A\u66F4\u65B0\u5931\u8D25\u8FD8\u7559\u5728\u300C\u6709\u65B0\u7248\u672C\u300D\u7684\u9EC4\u8272\u4E0A\u4F1A\u8BFB\u6210\u300C\u8FD8\u6CA1\u5F00\u59CB\u300D\u3002 */
+.dshp-pill--ok {
+  background: var(--dsw-alias-state-success-fill, #dcfce7);
+  color: var(--dsw-alias-state-success-primary, #15803d);
+}
+.dshp-pill--ok:hover { background: var(--dsw-alias-state-success-hover, #bbf7d0); }
+.dshp-pill--err {
+  background: var(--dsw-alias-state-error-fill, #fee2e2);
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+}
+.dshp-pill--err:hover { background: var(--dsw-alias-state-error-hover, #fecaca); }
+
+/* \u6807\u7B7E\u680F\uFF1A\u5206\u9694\u300C\u5C40\u57DF\u7F51\u300D\u548C\u300C\u516C\u7F51\u300D\u4E24\u4E2A\u5B50\u9762\u677F */
+.dshp-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, #e5e7eb);
+  margin-bottom: 16px;
+}
+.dshp-tab {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary, #8b93a1);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color .15s cubic-bezier(.22,1,.36,1), border-color .15s cubic-bezier(.22,1,.36,1);
+  white-space: nowrap;
+}
+.dshp-tab:hover {
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.dshp-tab:focus-visible {
+  outline: 2px solid var(--dsw-alias-border-l3, #d1d5db);
+  outline-offset: -2px;
+  border-radius: 4px 4px 0 0;
+}
+.dshp-tab--active {
+  color: var(--dsw-alias-brand-primary, #4f6ef7);
+  border-bottom-color: var(--dsw-alias-brand-primary, #4f6ef7);
+}
+
+/* \u8FDE\u63A5\u5361\u7247\u6574\u4F53\u5BB9\u5668\uFF1A\u5706\u89D2 + \u8FB9\u6846 + \u5185\u8FB9\u8DDD */
+.dshp-card {
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-l2, #e5e7eb);
+  border-radius: 12px;
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+/* \u2500\u2500 \u53EF\u5C55\u5F00\u7684\u66F4\u65B0\u8BE6\u60C5\u533A \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
+.dshp-expand {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height .25s cubic-bezier(.22,1,.36,1), opacity .2s ease;
+  opacity: 0;
+}
+.dshp-expand--open {
+  max-height: 300px;
+  opacity: 1;
+}
+
+/* \u6807\u7B7E\u4E0A\u7684\u72B6\u6001\u70B9\uFF1A\u4E0D\u70B9\u8FDB\u53BB\u4E5F\u77E5\u9053\u516C\u7F51\u5F00\u6CA1\u5F00\u3002\u6574\u9875\u7684\u6838\u5FC3\u72B6\u6001\u5C31\u8FD9\u4E00\u4E2A\uFF0C
+   \u628A\u5B83\u538B\u6210 6px \u7684\u4E00\u9897\u70B9\u6BD4\u518D\u5199\u4E00\u884C\u8BF4\u660E\u6587\u5B57\u66F4\u5FEB\u88AB\u8BFB\u5230\u3002 */
+.dshp-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--dsw-alias-label-quaternary, #c4c9d4);
+}
+.dshp-dot--on { background: var(--dsw-alias-state-success-primary, #16a34a); }
+.dshp-dot--busy {
+  background: var(--dsw-alias-state-warn-primary, #b45309);
+  animation: dshp-pulse 1.2s ease-in-out infinite;
+}
+.dshp-dot--err { background: var(--dsw-alias-state-error-primary, #dc2626); }
+@keyframes dshp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* \u9762\u677F\u7ED9\u4E00\u4E2A\u4E0B\u9650\u9AD8\u5EA6\uFF1A\u5C40\u57DF\u7F51\u9762\u677F\u6709\u4E8C\u7EF4\u7801\u3001\u516C\u7F51\u672A\u5F00\u542F\u53EA\u6709\u4E00\u53E5\u8BDD\u52A0\u4E00\u9897\u6309\u94AE\uFF0C
+   \u6765\u56DE\u5207\u6807\u7B7E\u65F6\u6574\u5F20\u5361\u7247\u4F1A\u8DF3\u534A\u5C4F\u2014\u2014\u56FA\u5B9A\u4E0B\u9650\u8BA9\u5207\u6362\u53EA\u6362\u5185\u5BB9\uFF0C\u4E0D\u6362\u7248\u9762\u3002 */
+.dshp-panel {
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dshp-btn { transition: none; }
   .dshp-btn-primary:active:not(:disabled) { transform: none; }
   .dshp-spinner { animation: none; opacity: .6; }
+  .dshp-expand { transition: none; }
+  .dshp-dot--busy { animation: none; }
 }
 `;
 function installTabStyles(ctx) {
@@ -1460,9 +1595,20 @@ var zh2 = {
   navLabel: "Pocket",
   title: "\u624B\u673A\u8BBF\u95EE",
   subtitle: "\u624B\u673A\u626B\u7801\u6253\u5F00\u7684\u5C31\u662F\u7535\u8111\u4E0A\u7684\u8FD9\u4E2A\u754C\u9762\uFF0C\u5B9E\u65F6\u540C\u6B65",
-  developer: "\u5F00\u53D1\u8005\uFF1A\u7A0B\u5E8F\u5458\u5C11\u5317\u6668",
-  starLine: "\u2B50 \u987A\u624B\u7559\u9897 Star\uFF0C\u4F5C\u8005\u80FD\u9AD8\u5174\u4E00\u6574\u5929",
-  starLink: "\u884C\uFF0C\u7ED9\u4F60\u4E00\u9897 Star",
+  /** Tab labels for the unified connection card. */
+  tabLan: "\u5C40\u57DF\u7F51",
+  tabPublic: "\u516C\u7F51",
+  /** Expandable update pill text (shown when update is available). */
+  updateHint: "\u6709\u65B0\u7248\u672C",
+  /** 徽标随更新流程换文案：更新中还写「有新版本」等于没反馈。 */
+  pillUpdating: "\u66F4\u65B0\u4E2D",
+  pillRestart: "\u91CD\u542F\u751F\u6548",
+  pillFailed: "\u66F4\u65B0\u5931\u8D25",
+  /** 标签上状态点的 tooltip。 */
+  stateReady: "\u5DF2\u5C31\u7EEA",
+  stateOff: "\u672A\u5F00\u542F",
+  stateStarting: "\u5F00\u542F\u4E2D",
+  stateError: "\u5F00\u542F\u5931\u8D25",
   restarted: "\u{1F504} \u5DF2\u91CD\u542F",
   ok: "\u77E5\u9053\u4E86",
   restartedHint: "\u8FDB\u7A0B\u5728\u540E\u53F0\u8FD0\u884C\uFF08\u4E0D\u6302\u7EC8\u7AEF\uFF09\uFF0C\u65E0\u9700\u4FDD\u6301\u7A97\u53E3\u6253\u5F00",
@@ -1490,10 +1636,8 @@ var zh2 = {
   publicPinScope: "\u516C\u7F51\u94FE\u63A5\u5355\u72EC\u4E00\u628A\u5BC6\u7801\uFF0C\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u81EA\u52A8\u6362\u65B0\uFF08\u4E0E\u5C40\u57DF\u7F51\u5BC6\u7801\u4E92\u4E0D\u5F71\u54CD\uFF09",
   copy: "\u590D\u5236",
   copied: "\u5DF2\u590D\u5236",
-  lanTitle: "\u{1F4F6} \u5C40\u57DF\u7F51\uFF08\u540C\u4E00 WiFi\uFF09",
   lanHint: "\u624B\u673A\u8FDE\u540C\u4E00 WiFi \u540E\u626B\u7801\u6253\u5F00\uFF0C\u6309\u63D0\u793A\u8F93\u5165\u4E0A\u9762\u7684\u8BBF\u95EE\u5BC6\u7801",
   proxyStarting: "\u4EE3\u7406\u672A\u5C31\u7EEA\u2026",
-  publicTitle: "\u{1F310} \u516C\u7F51\uFF08\u4EBA\u5728\u5916\u9762\uFF09",
   publicIntro: "\u751F\u6210\u516C\u7F51\u94FE\u63A5\uFF0C\u4EBA\u5728\u5916\u9762\u4E5F\u80FD\u8BBF\u95EE\uFF1B\u9996\u6B21\u5F00\u542F\u9700\u4E0B\u8F7D cloudflared\uFF08\u7EA6 20-50MB\uFF09",
   tunnelAnywhere: "\u4EFB\u4F55\u7F51\u7EDC\u626B\u7801\u5373\u7528\uFF08URL \u6BCF\u6B21\u91CD\u542F\u81EA\u52A8\u6362\u65B0\uFF09",
   stopTunnel: "\u5173\u95ED\u516C\u7F51\u8BBF\u95EE",
@@ -1510,9 +1654,16 @@ var en2 = {
   navLabel: "Pocket",
   title: "Phone access",
   subtitle: "Your phone shows this exact screen, live",
-  developer: "Developer: \u7A0B\u5E8F\u5458\u5C11\u5317\u6668",
-  starLine: "\u2B50 A star would make the author\u2019s day",
-  starLink: "Fine, take a star",
+  tabLan: "LAN",
+  tabPublic: "Public",
+  updateHint: "Update available",
+  pillUpdating: "Updating",
+  pillRestart: "Restart to apply",
+  pillFailed: "Update failed",
+  stateReady: "Ready",
+  stateOff: "Off",
+  stateStarting: "Starting",
+  stateError: "Failed",
   restarted: "\u{1F504} Restarted",
   ok: "OK",
   restartedHint: "The process runs in the background (detached) \u2014 no window to keep open",
@@ -1540,10 +1691,8 @@ var en2 = {
   publicPinScope: "The public link has its own PIN, re-rolled every time you start the tunnel (the LAN PIN is untouched)",
   copy: "Copy",
   copied: "Copied",
-  lanTitle: "\u{1F4F6} LAN (same Wi-Fi)",
   lanHint: "Scan from a phone on the same Wi-Fi, then enter the PIN above",
   proxyStarting: "Proxy starting\u2026",
-  publicTitle: "\u{1F310} Anywhere (public)",
   publicIntro: "Creates a public link you can use from any network; the first run downloads cloudflared (~20-50MB)",
   tunnelAnywhere: "Works from any network (URL rotates each restart)",
   stopTunnel: "Turn off",
@@ -1561,13 +1710,16 @@ var en2 = {
 var name = "dsh-pocket";
 var inject = ["slots", "connection", "layout", "locale", "sessionLogDownload"];
 var styles = {
-  card: { background: "var(--dsw-alias-bg-layer-1,#fff)", border: "1px solid var(--dsw-alias-border-l2,#e5e7eb)", borderRadius: 12, padding: "16px 20px", maxWidth: 480 },
+  card: { background: "var(--dsw-alias-bg-layer-1,#fff)", border: "1px solid var(--dsw-alias-border-l2,#e5e7eb)", borderRadius: 12, padding: "16px 20px", maxWidth: 480, marginInline: "auto" },
   block: { borderTop: "1px solid var(--dsw-alias-border-l2,#e5e7eb)", marginTop: 16, paddingTop: 16 },
   muted: { color: "var(--dsw-alias-label-tertiary,#8b93a1)", fontSize: 12, lineHeight: 1.5 },
   code: { fontFamily: "ui-monospace,Menlo,monospace", fontSize: 12, wordBreak: "break-all", margin: "6px 0 10px", color: "var(--dsw-alias-label-primary,inherit)" },
   // 按钮的形状与 hover/focus/disabled 状态都在 client/tab-css.ts（内联 style 写不出状态）
   qr: { width: 220, height: 220, borderRadius: 10, border: "1px solid var(--dsw-alias-border-l2,#e5e7eb)", margin: "8px 0" },
-  warn: { color: "var(--dsw-alias-state-warn-primary,#b45309)", fontSize: 12, lineHeight: 1.5 }
+  warn: { color: "var(--dsw-alias-state-warn-primary,#b45309)", fontSize: 12, lineHeight: 1.5 },
+  // 面板内部：两个标签共用同一套居中列布局，切换时版面不变，只换内容
+  panelInner: { width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 },
+  hint: { color: "var(--dsw-alias-label-tertiary,#8b93a1)", fontSize: 12, lineHeight: 1.5, textAlign: "center" }
 };
 function CopyButton({ text, t }) {
   const [done, setDone] = (0, import_react3.useState)(false);
@@ -1593,6 +1745,20 @@ function UrlRow({ url, t }) {
     (0, import_react3.createElement)(CopyButton, { text: url, t })
   );
 }
+function PinRow({ label, pin, hint, t, onRefresh }) {
+  return (0, import_react3.createElement)(
+    "div",
+    { className: "dshp-pin-row", style: { width: "100%" }, title: hint },
+    (0, import_react3.createElement)("span", { style: { fontWeight: 600, fontSize: 13, flex: "none" } }, label),
+    (0, import_react3.createElement)("span", { className: "dshp-pin" }, String(pin).replace(/(\d{4})(\d{4})/, "$1 $2")),
+    (0, import_react3.createElement)(
+      "div",
+      { style: { display: "flex", gap: 6, marginLeft: "auto", flex: "none" } },
+      (0, import_react3.createElement)(CopyButton, { text: pin, t }),
+      onRefresh ? (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: onRefresh }, t("refresh")) : null
+    )
+  );
+}
 function PocketSettingsTab({ rpcCall, t, locale }) {
   (0, import_react3.useSyncExternalStore)(
     locale.subscribe.bind(locale),
@@ -1607,6 +1773,9 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const [isDesktop, setIsDesktop] = (0, import_react3.useState)(false);
   const [linked, setLinked] = (0, import_react3.useState)(false);
   const [now, setNow] = (0, import_react3.useState)(Date.now());
+  const [updateExpanded, setUpdateExpanded] = (0, import_react3.useState)(false);
+  const [activeTab, setActiveTab] = (0, import_react3.useState)("lan");
+  const [tabPicked, setTabPicked] = (0, import_react3.useState)(false);
   (0, import_react3.useEffect)(() => {
     const t2 = setInterval(() => setNow(Date.now()), 1e3);
     return () => clearInterval(t2);
@@ -1626,6 +1795,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       if (s.restartNotice) {
         setRestartNotice(true);
         setUpdateInfo(null);
+        setUpdateExpanded(false);
         if (!sessionStorage.getItem("dshp-auto-reloaded")) {
           sessionStorage.setItem("dshp-auto-reloaded", "1");
           setTimeout(() => {
@@ -1680,6 +1850,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     try {
       const r = await call(POCKET_ENDPOINTS.lanTokenRefresh, {});
       setStatus((s) => ({ ...s, lanToken: r.lanToken }));
+      setError(null);
     } catch (err) {
       setError(err?.message ?? String(err));
     }
@@ -1740,37 +1911,163 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const tunnelStarting = ["downloading", "starting", "registering"].includes(tunnelPhase);
   const tunnelStateDetail = tunnelState?.detail ?? "";
   const tunnelStateStarted = tunnelState?.startedAt ?? null;
+  const lanDot = lanUrl ? "on" : "off";
+  const publicDot = tunnelUrl ? "on" : busy || tunnelStarting ? "busy" : tunnelPhase === "error" ? "err" : "off";
+  const dotLabel = (s) => s === "on" ? t("stateReady") : s === "busy" ? t("stateStarting") : s === "err" ? t("stateError") : t("stateOff");
+  (0, import_react3.useEffect)(() => {
+    if (tabPicked) return;
+    if (tunnelUrl) {
+      setActiveTab("public");
+      setTabPicked(true);
+    } else if (lanUrl) setTabPicked(true);
+  }, [tabPicked, tunnelUrl, lanUrl]);
+  const pill = !updateInfo ? null : updateInfo.updating ? { text: t("pillUpdating"), busy: true } : updateInfo.restarting ? { text: t("restarting"), busy: true } : updateInfo.result === "fail" ? { text: t("pillFailed"), tone: "err" } : updateInfo.updated || updateInfo.result === "ok" ? { text: t("pillRestart"), tone: "ok" } : { text: t("updateHint") };
+  const UpdateActions = () => {
+    if (!updateInfo) return null;
+    const showActions = !linked && updateInfo.result !== "ok";
+    return (0, import_react3.createElement)(
+      "div",
+      { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+      (0, import_react3.createElement)(
+        "span",
+        { style: { fontWeight: 600, fontSize: 13 } },
+        linked && updateInfo.result !== "ok" && !updateInfo.updated ? t("upstreamAvailable", { version: updateInfo.latest }) : updateInfo.updated ? t("updatedRestart", { version: updateInfo.current }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedRestarting", { version: updateInfo.latest }) : t("updated", { version: updateInfo.latest }) : t("updateAvailable", { version: updateInfo.latest })
+      ),
+      linked ? (0, import_react3.createElement)("a", {
+        href: `https://github.com/shaobeichen/dsh-pocket/compare/v${updateInfo.current}...v${updateInfo.latest}`,
+        target: "_blank",
+        rel: "noreferrer",
+        style: { fontSize: 12, color: "var(--dsw-alias-brand-primary,#4f6ef7)", textDecoration: "underline", flex: "none" }
+      }, t("upstreamCompare")) : showActions ? (0, import_react3.createElement)(
+        "button",
+        {
+          type: "button",
+          className: updateInfo.updating ? "dshp-btn dshp-btn-primary dshp-btn-loading" : "dshp-btn dshp-btn-primary",
+          onClick: runUpdate,
+          disabled: updateInfo.updating
+        },
+        updateInfo.updating ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
+        updateInfo.updating ? t("updating") : t("updateTo", { version: updateInfo.latest })
+      ) : updateInfo.restarting ? (0, import_react3.createElement)("button", {
+        type: "button",
+        className: "dshp-btn dshp-btn-ghost dshp-btn-loading",
+        disabled: true
+      }, (0, import_react3.createElement)("span", { className: "dshp-spinner" }), t("restarting")) : (0, import_react3.createElement)(
+        "button",
+        {
+          type: "button",
+          className: "dshp-btn dshp-btn-primary",
+          onClick: restartPocket,
+          disabled: updateInfo.restarting
+        },
+        updateInfo.restarting ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
+        updateInfo.restarting ? t("restarting") : t("restartNow")
+      )
+    );
+  };
+  const UpdateDetail = () => {
+    if (!updateInfo) return null;
+    return (0, import_react3.createElement)(
+      "div",
+      { style: { ...styles.muted, marginTop: 4, fontSize: 11 } },
+      linked ? t("upstreamLinked") : updateInfo.updating ? t("updatingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.restarting ? t("restartingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedAutoDetail") : t("updatedManualDetail") : updateInfo.result === "fail" ? t("updateFailed", { message: updateInfo.output || "?" }) : t("currentToLatest", { current: updateInfo.current, latest: updateInfo.latest })
+    );
+  };
+  const LanContent = () => !lanUrl ? (0, import_react3.createElement)("div", { style: styles.muted }, t("proxyStarting")) : (0, import_react3.createElement)(
+    "div",
+    { style: styles.panelInner },
+    (0, import_react3.createElement)("img", { src: status.lanQr, alt: "LAN QR", style: styles.qr }),
+    (0, import_react3.createElement)(UrlRow, { url: lanUrl, t }),
+    status.lanToken ? (0, import_react3.createElement)(PinRow, { label: t("pinLabel"), pin: status.lanToken, hint: t("pinScope"), t, onRefresh: refreshLanPin }) : null,
+    (0, import_react3.createElement)("div", { style: styles.hint }, t("lanHint"))
+  );
+  const PublicContent = () => {
+    if (!tunnelUrl) {
+      return (0, import_react3.createElement)(
+        "div",
+        { style: styles.panelInner },
+        (0, import_react3.createElement)("div", { style: { ...styles.hint, maxWidth: 320 } }, t("publicIntro")),
+        (0, import_react3.createElement)(
+          "button",
+          {
+            type: "button",
+            className: busy || tunnelStarting ? "dshp-btn dshp-btn-primary dshp-btn-loading" : "dshp-btn dshp-btn-primary",
+            onClick: startTunnel,
+            disabled: busy || tunnelStarting
+          },
+          busy || tunnelStarting ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
+          busy || tunnelStarting ? t("starting") : t("startTunnel")
+        ),
+        tunnelStarting ? (0, import_react3.createElement)(
+          "div",
+          { style: { fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", lineHeight: 1.5 } },
+          tunnelPhase === "downloading" ? t("downloadingCloudflared", { seconds: elapsed(tunnelStateStarted) }) : t("connectingEdge", { seconds: elapsed(tunnelStateStarted) }) + (elapsed(tunnelStateStarted) > 30 ? t("slowHint") : "")
+        ) : tunnelPhase === "error" ? (0, import_react3.createElement)(
+          "div",
+          { style: { fontSize: 12, color: "var(--dsw-alias-state-error-primary,#dc2626)", lineHeight: 1.5 } },
+          t("tunnelFailed", { detail: tunnelStateDetail || t("unknownError") })
+        ) : null
+      );
+    }
+    return (0, import_react3.createElement)(
+      "div",
+      { style: styles.panelInner },
+      (0, import_react3.createElement)("img", { src: status.tunnelQr, alt: "Tunnel QR", style: styles.qr }),
+      (0, import_react3.createElement)(UrlRow, { url: tunnelUrl, t }),
+      status.accessToken ? (0, import_react3.createElement)(PinRow, { label: t("publicPinLabel"), pin: status.accessToken, hint: t("publicPinScope"), t }) : null,
+      (0, import_react3.createElement)("div", { style: styles.hint }, t("tunnelAnywhere")),
+      (0, import_react3.createElement)("button", {
+        type: "button",
+        className: "dshp-btn dshp-btn-ghost",
+        style: { marginTop: 4 },
+        onClick: stopTunnel
+      }, t("stopTunnel"))
+    );
+  };
   return (0, import_react3.createElement)(
     "div",
     { style: styles.card },
+    // ── 标题行 ──────────────────────────────────────────────────────
     (0, import_react3.createElement)(
       "div",
-      { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
+      { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 } },
       (0, import_react3.createElement)(
         "div",
         null,
         (0, import_react3.createElement)(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 8 } },
-          // 与左侧导航行换上的是同一个手机图标（同一份路径，见 client/phone-icon.ts）
           (0, import_react3.createElement)(IconPhone16, { size: 18, style: { color: "var(--dsw-alias-brand-primary,#4f6ef7)", flexShrink: 0 } }),
           (0, import_react3.createElement)("strong", null, t("title"))
         ),
         (0, import_react3.createElement)("div", { style: styles.muted }, t("subtitle"))
       ),
+      // 紧凑更新徽标（桌面端不显示）。详情不再吊在标题右下角——那会把标题挤窄；
+      // 展开的是标题行下面的一整条，宽度够放按钮和一整句说明。
+      !isDesktop && pill ? (0, import_react3.createElement)(
+        "button",
+        {
+          type: "button",
+          className: `dshp-pill${pill.tone ? ` dshp-pill--${pill.tone}` : ""}`,
+          onClick: () => setUpdateExpanded((e) => !e),
+          "aria-expanded": updateExpanded
+        },
+        pill.busy ? (0, import_react3.createElement)("span", { className: "dshp-spinner", style: { width: 8, height: 8, borderWidth: 1 } }) : (0, import_react3.createElement)("span", { className: `dshp-dot${pill.tone === "err" ? " dshp-dot--err" : pill.tone === "ok" ? " dshp-dot--on" : " dshp-dot--busy"}` }),
+        pill.text
+      ) : null
+    ),
+    // 更新详情：折叠态高度为 0（元素常驻，所以展开真的会动画；之前是条件挂载，
+    // 挂上来就已经是展开态，那套 max-height 过渡从来没播过）
+    !isDesktop && pill ? (0, import_react3.createElement)(
+      "div",
+      { className: `dshp-expand${updateExpanded ? " dshp-expand--open" : ""}` },
       (0, import_react3.createElement)(
         "div",
-        { style: { fontSize: 12, color: "var(--dsw-alias-label-tertiary,#8b93a1)", textAlign: "right" } },
-        (0, import_react3.createElement)("div", { style: { whiteSpace: "nowrap" } }, t("developer")),
-        (0, import_react3.createElement)("div", { style: { whiteSpace: "nowrap" } }, t("starLine")),
-        (0, import_react3.createElement)(
-          "a",
-          { href: "https://github.com/shaobeichen/dsh-pocket", target: "_blank", rel: "noreferrer", style: { color: "var(--dsw-alias-brand-primary,#4f6ef7)", fontSize: 12, lineHeight: 1.6, textDecoration: "underline" } },
-          t("starLink")
-        )
+        { style: { background: "var(--dsw-alias-bg-layer-2,#f3f4f6)", borderRadius: 10, padding: "10px 12px", marginTop: 10 } },
+        (0, import_react3.createElement)(UpdateActions),
+        (0, import_react3.createElement)(UpdateDetail)
       )
-    ),
-    // 桌面端不显示更新/重启横幅（更新由 DSH Desktop 管理），也不需要额外提示
+    ) : null,
     // 重启后提示（进程在后台运行，停止方法）——左侧蓝色色条（桌面端不会触发本插件的自重启）
     !isDesktop && restartNotice ? (0, import_react3.createElement)(
       "div",
@@ -1781,123 +2078,44 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("restarted")),
         (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: () => setRestartNotice(false) }, t("ok"))
       ),
-      (0, import_react3.createElement)("div", { style: styles.muted, marginTop: 4, wordBreak: "break-all" }, t("restartedHint"))
+      (0, import_react3.createElement)("div", { style: { ...styles.muted, marginTop: 4, wordBreak: "break-all" } }, t("restartedHint"))
     ) : null,
-    // 更新提示——左侧黄色色条（提示有新版本）；单状态：有更新/更新中/已更新自动重启，不并存
-    // 桌面端不渲染（更新由 DSH Desktop 管理）
-    !isDesktop && updateInfo ? (0, import_react3.createElement)(
-      "div",
-      { style: { ...styles.block, borderLeft: "4px solid var(--dsw-alias-state-warn-primary,#b45309)", borderRadius: 8, background: "var(--dsw-alias-bg-layer-2,#f3f4f6)", padding: "10px 12px" } },
-      (0, import_react3.createElement)(
-        "div",
-        { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
-        (0, import_react3.createElement)(
-          "div",
-          { style: { fontWeight: 600, fontSize: 13 } },
-          linked && updateInfo.result !== "ok" && !updateInfo.updated ? t("upstreamAvailable", { version: updateInfo.latest }) : updateInfo.updated ? t("updatedRestart", { version: updateInfo.current }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedRestarting", { version: updateInfo.latest }) : t("updated", { version: updateInfo.latest }) : t("updateAvailable", { version: updateInfo.latest })
-        ),
-        linked ? (0, import_react3.createElement)("a", {
-          href: `https://github.com/shaobeichen/dsh-pocket/compare/v${updateInfo.current}...v${updateInfo.latest}`,
-          target: "_blank",
-          rel: "noreferrer",
-          style: { fontSize: 12, color: "var(--dsw-alias-brand-primary,#4f6ef7)", textDecoration: "underline", flex: "none" }
-        }, t("upstreamCompare")) : updateInfo.result !== "ok" ? (0, import_react3.createElement)(
-          "button",
-          { type: "button", className: updateInfo.updating ? "dshp-btn dshp-btn-primary dshp-btn-loading" : "dshp-btn dshp-btn-primary", onClick: runUpdate, disabled: updateInfo.updating },
-          updateInfo.updating ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
-          updateInfo.updating ? t("updating") : t("updateTo", { version: updateInfo.latest })
-        ) : updateInfo.autoRestart ? (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-loading", disabled: true }, (0, import_react3.createElement)("span", { className: "dshp-spinner" }), t("restarting")) : (0, import_react3.createElement)(
-          "button",
-          { type: "button", className: "dshp-btn dshp-btn-primary", onClick: restartPocket, disabled: updateInfo.restarting },
-          updateInfo.restarting ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
-          updateInfo.restarting ? t("restarting") : t("restartNow")
-        )
-      ),
-      (0, import_react3.createElement)(
-        "div",
-        { style: styles.muted, marginTop: 4 },
-        linked ? t("upstreamLinked") : updateInfo.updating ? t("updatingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.restarting ? t("restartingDetail", { seconds: elapsed(updateInfo.startedAt) }) : updateInfo.result === "ok" ? updateInfo.autoRestart ? t("updatedAutoDetail") : t("updatedManualDetail") : updateInfo.result === "fail" ? t("updateFailed", { message: updateInfo.output || "?" }) : t("currentToLatest", { current: updateInfo.current, latest: updateInfo.latest })
-      )
-    ) : null,
-    // 访问密码：局域网与公网共用同一个，所以放在两个区块之前统一展示。
-    // 回归防线：v1.8 起局域网也要密码，而这里以前只在「公网已开启」时才渲染，
-    // 于是默认状态下手机被要求输一个界面上根本没出现过的密码。
-    status?.lanToken ? (0, import_react3.createElement)(
-      "div",
-      { style: styles.block },
-      (0, import_react3.createElement)(
-        "div",
-        { className: "dshp-pin-row" },
-        (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13, flex: "none" } }, t("pinLabel")),
-        (0, import_react3.createElement)("span", { className: "dshp-pin" }, String(status.lanToken).replace(/(\d{4})(\d{4})/, "$1 $2")),
-        (0, import_react3.createElement)(CopyButton, { text: status.lanToken, t }),
-        (0, import_react3.createElement)("button", {
-          type: "button",
-          className: "dshp-btn dshp-btn-ghost dshp-btn-sm",
-          style: { flex: "none" },
-          onClick: refreshLanPin
-        }, t("refresh"))
-      ),
-      (0, import_react3.createElement)("div", { style: { ...styles.muted, marginTop: 6 } }, t("pinScope"))
-    ) : null,
-    // 局域网
+    // ── 统一连接卡片（LAN / Public 标签页）───────────────────────
     (0, import_react3.createElement)(
       "div",
-      { style: styles.block },
-      (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("lanTitle")),
-      lanUrl ? (0, import_react3.createElement)(
+      { className: "dshp-card", style: { marginTop: 12 } },
+      (0, import_react3.createElement)(
         "div",
-        null,
-        (0, import_react3.createElement)("img", { src: status.lanQr, alt: "LAN QR", style: styles.qr }),
-        (0, import_react3.createElement)(UrlRow, { url: lanUrl, t }),
-        (0, import_react3.createElement)("div", { style: styles.muted }, t("lanHint"))
-      ) : (0, import_react3.createElement)("div", { style: styles.muted }, t("proxyStarting"))
-    ),
-    // 公网
-    (0, import_react3.createElement)(
-      "div",
-      { style: styles.block },
-      (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13 } }, t("publicTitle")),
-      tunnelUrl ? (0, import_react3.createElement)(
-        "div",
-        null,
-        (0, import_react3.createElement)("img", { src: status.tunnelQr, alt: "Tunnel QR", style: styles.qr }),
-        (0, import_react3.createElement)(UrlRow, { url: tunnelUrl, t }),
-        status.accessToken ? (0, import_react3.createElement)(
-          "div",
-          { className: "dshp-pin-row", style: { marginBottom: 8 } },
-          (0, import_react3.createElement)("span", { style: { fontWeight: 600, fontSize: 13, flex: "none" } }, t("publicPinLabel")),
-          (0, import_react3.createElement)("span", { className: "dshp-pin" }, String(status.accessToken).replace(/(\d{4})(\d{4})/, "$1 $2")),
-          (0, import_react3.createElement)(CopyButton, { text: status.accessToken, t })
-        ) : null,
-        (0, import_react3.createElement)("div", { style: styles.muted }, t("publicPinScope")),
-        (0, import_react3.createElement)("div", { style: styles.muted }, t("tunnelAnywhere")),
-        (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost", style: { marginTop: 12 }, onClick: stopTunnel }, t("stopTunnel"))
-      ) : (0, import_react3.createElement)(
-        "div",
-        null,
-        (0, import_react3.createElement)("div", { style: { marginTop: 6, fontSize: 12, lineHeight: 1.5, color: "var(--dsw-alias-label-secondary,#6b7280)" } }, t("publicIntro")),
-        (0, import_react3.createElement)(
+        { className: "dshp-tabs", role: "tablist" },
+        [["lan", t("tabLan"), lanDot], ["public", t("tabPublic"), publicDot]].map(([id, label, dot]) => (0, import_react3.createElement)(
           "button",
           {
+            key: id,
             type: "button",
-            className: busy || tunnelStarting ? "dshp-btn dshp-btn-primary dshp-btn-loading" : "dshp-btn dshp-btn-primary",
-            style: { marginTop: 12 },
-            onClick: startTunnel,
-            disabled: busy || tunnelStarting
+            role: "tab",
+            id: `dshp-tab-${id}`,
+            "aria-selected": activeTab === id,
+            "aria-controls": "dshp-panel",
+            title: `${label} \xB7 ${dotLabel(dot)}`,
+            className: `dshp-tab ${activeTab === id ? "dshp-tab--active" : ""}`,
+            onClick: () => {
+              setActiveTab(id);
+              setTabPicked(true);
+            }
           },
-          busy || tunnelStarting ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null,
-          busy || tunnelStarting ? t("starting") : t("startTunnel")
-        ),
-        tunnelStarting ? (0, import_react3.createElement)(
-          "div",
-          { style: { marginTop: 8, fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", lineHeight: 1.5 } },
-          tunnelPhase === "downloading" ? t("downloadingCloudflared", { seconds: elapsed(tunnelStateStarted) }) : t("connectingEdge", { seconds: elapsed(tunnelStateStarted) }) + (elapsed(tunnelStateStarted) > 30 ? t("slowHint") : "")
-        ) : tunnelPhase === "error" ? (0, import_react3.createElement)(
-          "div",
-          { style: { marginTop: 8, fontSize: 12, color: "var(--dsw-alias-state-error-primary,#dc2626)", lineHeight: 1.5 } },
-          t("tunnelFailed", { detail: tunnelStateDetail || t("unknownError") })
-        ) : null
+          (0, import_react3.createElement)("span", { className: `dshp-dot${dot === "off" ? "" : ` dshp-dot--${dot}`}` }),
+          label
+        ))
+      ),
+      (0, import_react3.createElement)(
+        "div",
+        {
+          className: "dshp-panel",
+          id: "dshp-panel",
+          role: "tabpanel",
+          "aria-labelledby": `dshp-tab-${activeTab}`
+        },
+        activeTab === "lan" ? LanContent() : PublicContent()
       )
     ),
     error ? (0, import_react3.createElement)("div", { style: { color: "var(--dsw-alias-state-error-primary,#dc2626)", fontSize: 12, marginTop: 8 } }, `\u274C ${error}`) : null,

@@ -102,10 +102,145 @@ export const TAB_CSS = `
 }
 @keyframes dshp-spin { to { transform: rotate(360deg); } }
 
+/* ── 统一连接卡片 ─────────────────────────────────────────────────── */
+/* 标题行里的小徽标：有新版本时出现在标题旁，点击展开详情。
+   用 <button> 而不是 <span>：这是整页唯一一个「点了才看得到内容」的控件，
+   键盘走不到它 = 更新入口对键盘用户不存在。 */
+.dshp-pill {
+  appearance: none;
+  border: none;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  background: var(--dsw-alias-state-warn-fill, #fef3c7);
+  color: var(--dsw-alias-state-warn-primary, #b45309);
+  cursor: pointer;
+  transition: background-color .15s cubic-bezier(.22,1,.36,1);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.dshp-pill:hover {
+  background: var(--dsw-alias-state-warn-hover, #fde68a);
+}
+.dshp-pill:focus-visible {
+  outline: 2px solid var(--dsw-alias-border-l3, #d1d5db);
+  outline-offset: 2px;
+}
+/* 徽标跟着更新流程换色：更新失败还留在「有新版本」的黄色上会读成「还没开始」。 */
+.dshp-pill--ok {
+  background: var(--dsw-alias-state-success-fill, #dcfce7);
+  color: var(--dsw-alias-state-success-primary, #15803d);
+}
+.dshp-pill--ok:hover { background: var(--dsw-alias-state-success-hover, #bbf7d0); }
+.dshp-pill--err {
+  background: var(--dsw-alias-state-error-fill, #fee2e2);
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+}
+.dshp-pill--err:hover { background: var(--dsw-alias-state-error-hover, #fecaca); }
+
+/* 标签栏：分隔「局域网」和「公网」两个子面板 */
+.dshp-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, #e5e7eb);
+  margin-bottom: 16px;
+}
+.dshp-tab {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary, #8b93a1);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color .15s cubic-bezier(.22,1,.36,1), border-color .15s cubic-bezier(.22,1,.36,1);
+  white-space: nowrap;
+}
+.dshp-tab:hover {
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.dshp-tab:focus-visible {
+  outline: 2px solid var(--dsw-alias-border-l3, #d1d5db);
+  outline-offset: -2px;
+  border-radius: 4px 4px 0 0;
+}
+.dshp-tab--active {
+  color: var(--dsw-alias-brand-primary, #4f6ef7);
+  border-bottom-color: var(--dsw-alias-brand-primary, #4f6ef7);
+}
+
+/* 连接卡片整体容器：圆角 + 边框 + 内边距 */
+.dshp-card {
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--dsw-alias-border-l2, #e5e7eb);
+  border-radius: 12px;
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+/* ── 可展开的更新详情区 ───────────────────────────────────────────── */
+.dshp-expand {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height .25s cubic-bezier(.22,1,.36,1), opacity .2s ease;
+  opacity: 0;
+}
+.dshp-expand--open {
+  max-height: 300px;
+  opacity: 1;
+}
+
+/* 标签上的状态点：不点进去也知道公网开没开。整页的核心状态就这一个，
+   把它压成 6px 的一颗点比再写一行说明文字更快被读到。 */
+.dshp-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--dsw-alias-label-quaternary, #c4c9d4);
+}
+.dshp-dot--on { background: var(--dsw-alias-state-success-primary, #16a34a); }
+.dshp-dot--busy {
+  background: var(--dsw-alias-state-warn-primary, #b45309);
+  animation: dshp-pulse 1.2s ease-in-out infinite;
+}
+.dshp-dot--err { background: var(--dsw-alias-state-error-primary, #dc2626); }
+@keyframes dshp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* 面板给一个下限高度：局域网面板有二维码、公网未开启只有一句话加一颗按钮，
+   来回切标签时整张卡片会跳半屏——固定下限让切换只换内容，不换版面。 */
+.dshp-panel {
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dshp-btn { transition: none; }
   .dshp-btn-primary:active:not(:disabled) { transform: none; }
   .dshp-spinner { animation: none; opacity: .6; }
+  .dshp-expand { transition: none; }
+  .dshp-dot--busy { animation: none; }
 }
 `
 
