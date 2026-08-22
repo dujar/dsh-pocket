@@ -8,15 +8,10 @@ export const POCKET_ENDPOINTS = Object.freeze({
   version: 'pocket.version',
   lanTokenRefresh: 'token.lanRefresh',
   lanAuthSetEnabled: 'lanAuth.setEnabled',
-  update: 'pocket.update',
-  restart: 'pocket.restart',
-  // Telegram bot 通道（v1.10）：设置页 ⇄ Host 的机器人配置面
-  botStatus: 'bot.status',
-  botSetToken: 'bot.setToken',
-  botStart: 'bot.start',
-  botStop: 'bot.stop',
   botPairRefresh: 'bot.pairRefresh',
   botUnlink: 'bot.unlink',
+  // 自定义访问密码（issue #33）
+  pinSetCustom: 'pin.setCustom',
 });
 
 /** 语义化版本比较：a > b 返回正数，相等 0，a < b 负数（数字段 + 预发布后缀）。 */

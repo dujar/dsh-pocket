@@ -44,6 +44,7 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 | 📶 LAN QR access | Works out of the box: Settings → Pocket — scan the LAN QR on the same Wi-Fi |
 | 🌐 Public QR (from anywhere) | Click "Enable anywhere" → cloudflared tunnel → scan the public QR over 4G / any network |
 | 🔐 Access PIN | **Separate 8-digit PINs** for LAN and public (local browser exempt): the LAN PIN persists, has a Refresh button, and can be **switched off entirely** (scan-and-go on your own network); the public PIN is re-rolled on every tunnel start, killing old links instantly, and is **never affected by that switch** |
+| 🔑 Custom PINs | Both the public and LAN PINs can be **set to your own fixed 8-digit number** in Settings — custom public PINs are never auto-rotated (issue #33) |
 | 🌍 i18n | The whole UI **and the terminal logs** follow DSH's global language selection (Settings → Language, 中文 / English) — including the PIN page on the phone; with no explicit selection the UI follows the browser and logs follow the system locale |
 | 🛡️ Verified downloads | cloudflared binaries are byte-checked against GitHub's official SHA-256; mirrors are just transports |
 | ⚡ Real-time sync | Streaming output passes through WebSocket untouched — what the computer renders, the phone renders live; fully interactive both ways |
@@ -78,13 +79,13 @@ npx @deepseek-ai/dsh web
 
 ### LAN (same Wi-Fi)
 
-Settings → **Pocket** → scan the "📶 LAN" QR code → enter the **8-digit PIN** → the phone opens the exact same DSH, in real time.
+Settings → **Pocket** → scan the "📶 LAN" QR code → enter the **8-digit PIN** (hit **Refresh** to roll a new one, or **Customize** to set your own fixed 8 digits) → the phone opens the exact same DSH, in real time.
 
 > The LAN PIN is **on by default** (security first). If you're the only one on the network and tired of typing it, flip "LAN access PIN" to **Off** in the LAN tab — after that, scanning connects straight through. **The public link always requires its PIN and is unaffected by this switch.**
 
 ### Public (from anywhere)
 
-On the same page click "**Enable anywhere**" → wait for the tunnel (first run downloads cloudflared; macOS/Linux use the Tsinghua mirror, seconds) → scan the "🌐 Public" QR code → the phone opens the link and **enters the 8-digit PIN** (shown in the settings page's public section, **rotated on every tunnel start**) → works from outside (4G / office network).
+On the same page click "**Enable anywhere**" → wait for the tunnel (first run downloads cloudflared; macOS/Linux use the Tsinghua mirror, seconds) → scan the "🌐 Public" QR code → the phone opens the link and **enters the 8-digit PIN** (shown in the settings page's public section; **rotated on every tunnel start by default**, or **Customize** it to a fixed PIN that is never rotated) → works from outside (4G / office network).
 
 > Upgrading: `dsh plugin --profile web update dsh-pocket --latest -w` (`--latest` is required across major versions — a `^0.x` range won't auto-jump to 1.x).
 
@@ -113,10 +114,10 @@ Security model matches the QR access: **default deny** — an unpaired chat gets
 - Brute-force protection: **consecutive failures from one IP back off exponentially, then lock out for 15 minutes**.
 - **DNS rebinding protection**: the proxy validates the `Host` header and only allows local addresses / `localhost` / `*.trycloudflare.com` (plus domains listed in `DSH_POCKET_ALLOWED_HOSTS`) — arbitrary web pages cannot obtain same-origin reads through the proxy.
 - cloudflared downloads are **verified byte-for-byte against the official SHA-256** before execution; third-party mirrors act only as CDNs.
-- The public URL is randomly assigned by cloudflared and **changes on every restart**; the PIN rotates on every tunnel start and all old sessions are invalidated at the same time.
+- The public URL is randomly assigned by cloudflared and **changes on every restart**; the PIN rotates on every tunnel start and all old sessions are invalidated at the same time (a **custom PIN set in Settings** is never auto-rotated).
 - The LAN PIN can be switched off in settings (it is on by default). With it off, **any device on the same network** can scan and connect — don't do that on public Wi-Fi. The switch is stored in `$DSH_HOME/dsh-pocket/settings.json`, and flipping it invalidates logged-in sessions immediately.
 - The session cookie is a **random id, not the PIN** (HttpOnly + SameSite=Strict; Secure on the tunnel leg) and is never forwarded to upstream DSH.
-- The PIN lives in `$DSH_HOME/dsh-pocket/token` (mode 0600) and is re-rolled by restarting the public tunnel.
+- The PIN lives in `$DSH_HOME/dsh-pocket/token` (mode 0600); custom-PIN flags live alongside in `settings.json`.
 - **Telegram bot**: a paired chat has the same trust level as the phone UI (run tasks, edit files) — default deny, pair only your own account; the bot token stays in `$DSH_HOME/dsh-pocket/bot.json` (mode 0600) and never leaves your machine; unlinking from "Paired chats" takes effect immediately.
 - Note: while the proxy runs, **any web page you browse** can send requests to the proxy (same-origin protection is enforced by the proxy itself, see above) — avoid using DSH for sensitive work on untrusted networks.
 

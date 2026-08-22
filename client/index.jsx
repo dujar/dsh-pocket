@@ -63,7 +63,7 @@ function UrlRow({ url, t }) {
 
 /** 密码行：局域网与公网共用同一份排版——同一个东西不该在两个标签里长得不一样。
     动作按钮靠 marginLeft:auto 钉在右侧，公网少一颗「刷新」也不会让复制按钮换位置。 */
-function PinRow({ label, pin, hint, t, onRefresh }) {
+function PinRow({ label, pin, hint, t, onRefresh, onCustomize }) {
   return h('div', { className: 'dshp-pin-row', style: { width: '100%' }, title: hint },
     h('span', { style: { fontWeight: 600, fontSize: 13, flex: 'none' } }, label),
     h('span', { className: 'dshp-pin' }, String(pin).replace(/(\d{4})(\d{4})/, '$1 $2')),
@@ -71,6 +71,10 @@ function PinRow({ label, pin, hint, t, onRefresh }) {
       h(CopyButton, { text: pin, t }),
       onRefresh
         ? h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-sm', onClick: onRefresh }, t('refresh'))
+        : null,
+      // 自定义密码（issue #33）：把随机 PIN 换成自己固定的 8 位数字
+      onCustomize
+        ? h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-sm', onClick: onCustomize }, t('pinCustomize'))
         : null,
     ),
   );
@@ -291,6 +295,47 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       setBotBusy(false);
     }
   };
+  // 自定义访问密码（issue #33，cherry-pick 自上游 v1.11.0）：公网/局域网各自设固定
+  // 的 8 位数字；自定义后公网开启不再自动轮换。customPin: { which, value, err } | null
+  const [customPin, setCustomPin] = useState(null);
+  const saveCustomPin = async (which) => {
+    try {
+      const r = await call(POCKET_ENDPOINTS.pinSetCustom, { which, value: customPin?.value ?? '' });
+      setStatus((s) => ({
+        ...s,
+        accessToken: which === 'public' ? r.pin : s.accessToken,
+        lanToken: which === 'lan' ? r.pin : s.lanToken,
+        publicPinCustom: which === 'public' ? true : s.publicPinCustom,
+        lanPinCustom: which === 'lan' ? true : s.lanPinCustom,
+      }));
+      setCustomPin(null);
+      setError(null);
+    } catch (err) {
+      setCustomPin((c) => ({ ...c, err: err?.message ?? String(err) }));
+    }
+  };
+  // 自定义输入行（公网/局域网共用）：输入框 + 保存/取消（样式对齐 bot token 输入行）
+  const customPinRow = (which) => h('div', { style: { display: 'flex', gap: 6, width: '100%', alignItems: 'center', marginTop: 6, flexWrap: 'wrap' } },
+    h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)', flex: 'none' } }, t('pinCustomizing')),
+    h('input', {
+      type: 'password',
+      inputMode: 'numeric',
+      maxLength: 8,
+      value: customPin?.value ?? '',
+      autoFocus: true,
+      'aria-label': t('pinCustomizing'),
+      onChange: (e) => setCustomPin((c) => ({ ...c, value: e.target.value.replace(/\D/g, ''), err: null })),
+      onKeyDown: (e) => { if (e.key === 'Enter') void saveCustomPin(which); if (e.key === 'Escape') setCustomPin(null); },
+      style: {
+        width: 110, height: 28,
+        border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', borderRadius: 8,
+        padding: '0 10px', fontSize: 13, letterSpacing: 2, textAlign: 'center', outline: 'none',
+      },
+    }),
+    h('button', { type: 'button', className: 'dshp-btn dshp-btn-sm', onClick: () => void saveCustomPin(which) }, t('pinSave')),
+    h('button', { type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-sm', onClick: () => setCustomPin(null) }, t('pinCancel')),
+    customPin?.err ? h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-state-error-primary,#dc2626)' } }, customPin.err) : null,
+  );
   const lanUrl = status?.lanUrl;
   const tunnelUrl = status?.tunnelUrl;
   const tunnelPhase = tunnelState?.phase ?? 'idle';
@@ -397,7 +442,16 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         h('img', { src: status.lanQr, alt: 'LAN QR', style: styles.qr }),
         h(UrlRow, { url: lanUrl, t }),
         lanAuthOn && status.lanToken
-          ? h(PinRow, { label: t('pinLabel'), pin: status.lanToken, hint: t('pinScope'), t, onRefresh: refreshLanPin })
+          ? (customPin?.which === 'lan'
+            ? customPinRow('lan')
+            : h(PinRow, {
+              label: t('pinLabel'),
+              pin: status.lanToken,
+              hint: status?.lanPinCustom ? t('pinScopeCustom') : t('pinScope'),
+              t,
+              onRefresh: refreshLanPin,
+              onCustomize: () => setCustomPin({ which: 'lan', value: '', err: null }),
+            }))
           : null,
         lanAuthOn
           ? h('div', { style: styles.hint }, t('lanHint'))
@@ -454,7 +508,15 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       h('img', { src: status.tunnelQr, alt: 'Tunnel QR', style: styles.qr }),
       h(UrlRow, { url: tunnelUrl, t }),
       status.accessToken
-        ? h(PinRow, { label: t('publicPinLabel'), pin: status.accessToken, hint: t('publicPinScope'), t })
+        ? (customPin?.which === 'public'
+          ? customPinRow('public')
+          : h(PinRow, {
+            label: t('publicPinLabel'),
+            pin: status.accessToken,
+            hint: status?.publicPinCustom ? t('pinScopeCustom') : t('publicPinScope'),
+            t,
+            onCustomize: () => setCustomPin({ which: 'public', value: '', err: null }),
+          }))
         : null,
       h('div', { style: styles.hint }, t('tunnelAnywhere')),
       h('button', {

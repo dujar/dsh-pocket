@@ -396,15 +396,10 @@ var POCKET_ENDPOINTS = Object.freeze({
   version: "pocket.version",
   lanTokenRefresh: "token.lanRefresh",
   lanAuthSetEnabled: "lanAuth.setEnabled",
-  update: "pocket.update",
-  restart: "pocket.restart",
-  // Telegram bot 通道（v1.10）：设置页 ⇄ Host 的机器人配置面
-  botStatus: "bot.status",
-  botSetToken: "bot.setToken",
-  botStart: "bot.start",
-  botStop: "bot.stop",
   botPairRefresh: "bot.pairRefresh",
-  botUnlink: "bot.unlink"
+  botUnlink: "bot.unlink",
+  // 自定义访问密码（issue #33）
+  pinSetCustom: "pin.setCustom"
 });
 function compareVersions(a, b) {
   const pa = String(a).replace(/^[vV]/, "").split(".");
@@ -1716,6 +1711,12 @@ var zh2 = {
   refresh: "\u5237\u65B0",
   publicPinLabel: "\u{1F510} \u516C\u7F51\u5BC6\u7801",
   publicPinScope: "\u516C\u7F51\u94FE\u63A5\u5355\u72EC\u4E00\u628A\u5BC6\u7801\uFF0C\u6BCF\u6B21\u5F00\u542F\u516C\u7F51\u81EA\u52A8\u6362\u65B0\uFF08\u4E0E\u5C40\u57DF\u7F51\u5BC6\u7801\u4E92\u4E0D\u5F71\u54CD\uFF09",
+  /** 自定义访问密码（issue #33，port 自上游 2830d44）。 */
+  pinCustomize: "\u81EA\u5B9A\u4E49",
+  pinCustomizing: "\u65B0\u5BC6\u7801\uFF088 \u4F4D\u6570\u5B57\uFF09\uFF1A",
+  pinSave: "\u4FDD\u5B58",
+  pinCancel: "\u53D6\u6D88",
+  pinScopeCustom: "\u5DF2\u8BBE\u4E3A\u56FA\u5B9A\u5BC6\u7801\uFF1A\u4E0D\u518D\u81EA\u52A8\u6362\u65B0\uFF1B\u70B9\u300C\u5237\u65B0\u300D\u53EF\u6362\u56DE\u968F\u673A\u503C",
   copy: "\u590D\u5236",
   copied: "\u5DF2\u590D\u5236",
   lanHint: "\u624B\u673A\u8FDE\u540C\u4E00 WiFi \u540E\u626B\u7801\u6253\u5F00\uFF0C\u6309\u63D0\u793A\u8F93\u5165\u4E0A\u9762\u7684\u8BBF\u95EE\u5BC6\u7801",
@@ -1795,6 +1796,11 @@ var en2 = {
   refresh: "Refresh",
   publicPinLabel: "\u{1F510} Public PIN",
   publicPinScope: "The public link has its own PIN, re-rolled every time you start the tunnel (the LAN PIN is untouched)",
+  pinCustomize: "Customize",
+  pinCustomizing: "New PIN (8 digits):",
+  pinSave: "Save",
+  pinCancel: "Cancel",
+  pinScopeCustom: "Fixed PIN set \u2014 never auto-rotated; hit Refresh to go back to a random one",
   copy: "Copy",
   copied: "Copied",
   lanHint: "Scan from a phone on the same Wi-Fi, then enter the PIN above",
@@ -1851,7 +1857,7 @@ function UrlRow({ url, t }) {
     (0, import_react3.createElement)(CopyButton, { text: url, t })
   );
 }
-function PinRow({ label, pin, hint, t, onRefresh }) {
+function PinRow({ label, pin, hint, t, onRefresh, onCustomize }) {
   return (0, import_react3.createElement)(
     "div",
     { className: "dshp-pin-row", style: { width: "100%" }, title: hint },
@@ -1861,7 +1867,9 @@ function PinRow({ label, pin, hint, t, onRefresh }) {
       "div",
       { style: { display: "flex", gap: 6, marginLeft: "auto", flex: "none" } },
       (0, import_react3.createElement)(CopyButton, { text: pin, t }),
-      onRefresh ? (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: onRefresh }, t("refresh")) : null
+      onRefresh ? (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: onRefresh }, t("refresh")) : null,
+      // 自定义密码（issue #33）：把随机 PIN 换成自己固定的 8 位数字
+      onCustomize ? (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: onCustomize }, t("pinCustomize")) : null
     )
   );
 }
@@ -2058,6 +2066,55 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       setBotBusy(false);
     }
   };
+  const [customPin, setCustomPin] = (0, import_react3.useState)(null);
+  const saveCustomPin = async (which) => {
+    try {
+      const r = await call(POCKET_ENDPOINTS.pinSetCustom, { which, value: customPin?.value ?? "" });
+      setStatus((s) => ({
+        ...s,
+        accessToken: which === "public" ? r.pin : s.accessToken,
+        lanToken: which === "lan" ? r.pin : s.lanToken,
+        publicPinCustom: which === "public" ? true : s.publicPinCustom,
+        lanPinCustom: which === "lan" ? true : s.lanPinCustom
+      }));
+      setCustomPin(null);
+      setError(null);
+    } catch (err) {
+      setCustomPin((c) => ({ ...c, err: err?.message ?? String(err) }));
+    }
+  };
+  const customPinRow = (which) => (0, import_react3.createElement)(
+    "div",
+    { style: { display: "flex", gap: 6, width: "100%", alignItems: "center", marginTop: 6, flexWrap: "wrap" } },
+    (0, import_react3.createElement)("span", { style: { fontSize: 12, color: "var(--dsw-alias-label-secondary,#6b7280)", flex: "none" } }, t("pinCustomizing")),
+    (0, import_react3.createElement)("input", {
+      type: "password",
+      inputMode: "numeric",
+      maxLength: 8,
+      value: customPin?.value ?? "",
+      autoFocus: true,
+      "aria-label": t("pinCustomizing"),
+      onChange: (e) => setCustomPin((c) => ({ ...c, value: e.target.value.replace(/\D/g, ""), err: null })),
+      onKeyDown: (e) => {
+        if (e.key === "Enter") void saveCustomPin(which);
+        if (e.key === "Escape") setCustomPin(null);
+      },
+      style: {
+        width: 110,
+        height: 28,
+        border: "1px solid var(--dsw-alias-border-l2,#e5e7eb)",
+        borderRadius: 8,
+        padding: "0 10px",
+        fontSize: 13,
+        letterSpacing: 2,
+        textAlign: "center",
+        outline: "none"
+      }
+    }),
+    (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-sm", onClick: () => void saveCustomPin(which) }, t("pinSave")),
+    (0, import_react3.createElement)("button", { type: "button", className: "dshp-btn dshp-btn-ghost dshp-btn-sm", onClick: () => setCustomPin(null) }, t("pinCancel")),
+    customPin?.err ? (0, import_react3.createElement)("span", { style: { fontSize: 12, color: "var(--dsw-alias-state-error-primary,#dc2626)" } }, customPin.err) : null
+  );
   const lanUrl = status?.lanUrl;
   const tunnelUrl = status?.tunnelUrl;
   const tunnelPhase = tunnelState?.phase ?? "idle";
@@ -2133,7 +2190,14 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     { style: styles.panelInner },
     (0, import_react3.createElement)("img", { src: status.lanQr, alt: "LAN QR", style: styles.qr }),
     (0, import_react3.createElement)(UrlRow, { url: lanUrl, t }),
-    lanAuthOn && status.lanToken ? (0, import_react3.createElement)(PinRow, { label: t("pinLabel"), pin: status.lanToken, hint: t("pinScope"), t, onRefresh: refreshLanPin }) : null,
+    lanAuthOn && status.lanToken ? customPin?.which === "lan" ? customPinRow("lan") : (0, import_react3.createElement)(PinRow, {
+      label: t("pinLabel"),
+      pin: status.lanToken,
+      hint: status?.lanPinCustom ? t("pinScopeCustom") : t("pinScope"),
+      t,
+      onRefresh: refreshLanPin,
+      onCustomize: () => setCustomPin({ which: "lan", value: "", err: null })
+    }) : null,
     lanAuthOn ? (0, import_react3.createElement)("div", { style: styles.hint }, t("lanHint")) : (0, import_react3.createElement)("div", { className: "dshp-notice-warn" }, t("lanAuthOffNotice")),
     // 开关放在最后：它是设置，不是这个面板的主角（顺序同上游 4cdd3ec）
     (0, import_react3.createElement)(
@@ -2191,7 +2255,13 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       { style: styles.panelInner },
       (0, import_react3.createElement)("img", { src: status.tunnelQr, alt: "Tunnel QR", style: styles.qr }),
       (0, import_react3.createElement)(UrlRow, { url: tunnelUrl, t }),
-      status.accessToken ? (0, import_react3.createElement)(PinRow, { label: t("publicPinLabel"), pin: status.accessToken, hint: t("publicPinScope"), t }) : null,
+      status.accessToken ? customPin?.which === "public" ? customPinRow("public") : (0, import_react3.createElement)(PinRow, {
+        label: t("publicPinLabel"),
+        pin: status.accessToken,
+        hint: status?.publicPinCustom ? t("pinScopeCustom") : t("publicPinScope"),
+        t,
+        onCustomize: () => setCustomPin({ which: "public", value: "", err: null })
+      }) : null,
       (0, import_react3.createElement)("div", { style: styles.hint }, t("tunnelAnywhere")),
       (0, import_react3.createElement)("button", {
         type: "button",
