@@ -41,7 +41,7 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 
 | Feature | Description |
 |---|---|
-| 📶 LAN QR access | Works out of the box: Settings → Pocket — scan the LAN QR on the same Wi-Fi |
+| 📶 LAN QR access | Works out of the box: Settings → Pocket — scan the LAN QR on the same Wi-Fi (auto-detects the LAN IP; **under WSL it picks the Windows host's physical NIC IP**) |
 | 🌐 Public QR (from anywhere) | Click "Enable anywhere" → cloudflared tunnel → scan the public QR over 4G / any network |
 | 🔐 Access PIN | **Separate 8-digit PINs** for LAN and public (local browser exempt): the LAN PIN persists, has a Refresh button, and can be **switched off entirely** (scan-and-go on your own network); the public PIN is re-rolled on every tunnel start, killing old links instantly, and is **never affected by that switch** |
 | 🔑 Custom PINs | Both the public and LAN PINs can be **set to your own fixed 8-digit number** in Settings — custom public PINs are never auto-rotated (issue #33) |
