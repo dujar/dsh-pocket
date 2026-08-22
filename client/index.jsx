@@ -92,8 +92,14 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const [linked, setLinked] = useState(false); // 从本地工作副本（link: 的 checkout）运行：一键更新会顶掉软链
   const [now, setNow] = useState(Date.now()); // 每秒 tick，驱动倒计时
   const [updateExpanded, setUpdateExpanded] = useState(false); // 更新详情是否展开
-  const [activeTab, setActiveTab] = useState('lan'); // 当前选中的连接标签：'lan' | 'public'
+  const [activeTab, setActiveTab] = useState('lan'); // 当前选中的连接标签：'lan' | 'public' | 'bot'
   const [tabPicked, setTabPicked] = useState(false); // 标签是否已由用户/首屏状态定过
+
+  // Telegram 机器人通道（v1.10）：配置态、轮询开关与输入框草稿。
+  // bot 状态独立于主状态：旧 host 没有 bot 端点时静默降级，别拖垮整个页签。
+  const [botStatus, setBotStatus] = useState(null);
+  const [botTokenDraft, setBotTokenDraft] = useState('');
+  const [botBusy, setBotBusy] = useState(false);
 
   // 进行中操作的「已等待 X 秒」倒计时
   useEffect(() => {
@@ -131,9 +137,17 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     } catch { /* 忽略瞬时失败 */ }
   };
 
+  // bot 状态独立轮询：端点不存在（旧 host）时静默降级，别在页签上刷红
+  const loadBot = async () => {
+    try {
+      setBotStatus(await call(POCKET_ENDPOINTS.botStatus, {}));
+    } catch { /* 静默 */ }
+  };
+
   useEffect(() => {
     load();
-    const t = setInterval(load, 3000);
+    loadBot();
+    const t = setInterval(() => { load(); loadBot(); }, 3000);
     return () => clearInterval(t);
   }, []);
 
@@ -251,6 +265,32 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     try { setStatus(await call(POCKET_ENDPOINTS.tunnelStop, {})); } catch { /* 忽略 */ }
   };
 
+  // ── Telegram 机器人动作：每个都回新快照，错误就地显示在页签里 ──
+  const botRun = (endpoint, payload) => async () => {
+    if (botBusy) return;
+    setBotBusy(true);
+    try {
+      setBotStatus(await call(endpoint, payload ?? {}));
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBotBusy(false);
+    }
+  };
+  const linkBotToken = async () => {
+    if (botBusy || botTokenDraft.trim() === '') return;
+    setBotBusy(true);
+    try {
+      setBotStatus(await call(POCKET_ENDPOINTS.botSetToken, { token: botTokenDraft.trim() }));
+      setBotTokenDraft(''); // 关联成功即清空：token 不该在输入框里过夜
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBotBusy(false);
+    }
+  };
   const lanUrl = status?.lanUrl;
   const tunnelUrl = status?.tunnelUrl;
   const tunnelPhase = tunnelState?.phase ?? 'idle';
@@ -261,6 +301,8 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   // 标签上的状态点：不点进去也知道公网开没开——整页唯一真正会变的状态就是它。
   const lanDot = lanUrl ? 'on' : 'off';
   const publicDot = tunnelUrl ? 'on' : (busy || tunnelStarting) ? 'busy' : tunnelPhase === 'error' ? 'err' : 'off';
+  // Telegram 标签的状态点：running → on；配置了但停着/报错 → off / err；没配过不显示点
+  const botDot = botStatus?.error ? 'err' : botStatus?.running ? 'on' : 'off';
   const dotLabel = (s) => (s === 'on' ? t('stateReady') : s === 'busy' ? t('stateStarting') : s === 'err' ? t('stateError') : t('stateOff'));
 
   // 首屏落点：公网已经开着就直接进公网标签（否则要点一下才看得到自己开过的东西）。
@@ -424,6 +466,95 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     );
   };
 
+  // ── Telegram tab 内容 ─────────────────────────────────────────────
+  // 三段式：未配置 → 引导 + token 输入；已配置 → 运行开关 + 配对码 + 已配对聊天。
+  // botStatus 为 null（端点还没回）时按「未配置」渲染但不给按钮，避免闪错。
+  const BotContent = () => {
+    const b = botStatus;
+    // 未配置：引导三步 + token 输入框
+    if (!b?.configured) {
+      return h('div', { style: styles.panelInner },
+        h('div', { style: { ...styles.hint, maxWidth: 340 } }, t('botIntro')),
+        h('div', { style: { alignSelf: 'flex-start', fontSize: 12, lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary,#6b7280)' } },
+          h('div', null, t('botHowTitle')),
+          h('div', null, t('botHow1')),
+          h('div', null, t('botHow2')),
+          h('div', null, t('botHow3'))),
+        h('div', { style: { display: 'flex', gap: 6, width: '100%', alignItems: 'center' } },
+          h('input', {
+            type: 'password',
+            value: botTokenDraft,
+            placeholder: t('botTokenPlaceholder'),
+            onChange: (e) => setBotTokenDraft(e.target.value),
+            onKeyDown: (e) => { if (e.key === 'Enter') void linkBotToken(); },
+            style: {
+              flex: 1, minWidth: 0, height: 32,
+              border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)', borderRadius: 8,
+              padding: '0 10px', fontSize: 12,
+              background: 'var(--dsw-alias-bg-layer-1,#fff)',
+              color: 'var(--dsw-alias-label-primary,inherit)',
+            },
+            'aria-label': t('botTokenLabel'),
+          }),
+          h('a', {
+            href: 'https://t.me/BotFather', target: '_blank', rel: 'noreferrer',
+            className: 'dshp-btn dshp-btn-ghost dshp-btn-sm', style: { textDecoration: 'none' },
+          }, t('botOpenBotfather')),
+          h('button', {
+            type: 'button',
+            className: botBusy || botTokenDraft.trim() === '' ? 'dshp-btn dshp-btn-primary dshp-btn-loading' : 'dshp-btn dshp-btn-primary',
+            onClick: linkBotToken,
+            disabled: botBusy || botTokenDraft.trim() === '',
+          }, botBusy ? h('span', { className: 'dshp-spinner' }) : null, botBusy ? t('starting') : t('botSaveToken')),
+        ),
+      );
+    }
+    // 已配置：运行态 + 配对码 + 已配对聊天列表
+    const pairLeft = b.pairExpiresAt ? Math.max(0, Math.ceil((b.pairExpiresAt - Date.now()) / 1000)) : 0;
+    return h('div', { style: styles.panelInner },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+        h('span', { style: { fontSize: 13, fontWeight: 600 } }, b.username ? '@' + b.username : 'Telegram'),
+        b.running
+          ? h('span', { className: 'dshp-dot dshp-dot--on', title: dotLabel('on') })
+          : h('span', { className: 'dshp-dot', title: dotLabel('off') }),
+        b.error ? h('span', { style: { color: 'var(--dsw-alias-state-error-primary,#dc2626)', fontSize: 12 } }, b.error) : null,
+        h('button', {
+          type: 'button',
+          className: botBusy ? 'dshp-btn dshp-btn-ghost dshp-btn-loading' : 'dshp-btn dshp-btn-ghost',
+          style: { marginLeft: 'auto' },
+          onClick: b.running ? botRun(POCKET_ENDPOINTS.botStop) : botRun(POCKET_ENDPOINTS.botStart),
+          disabled: botBusy,
+        }, botBusy ? h('span', { className: 'dshp-spinner' }) : null, b.running ? t('botStopPolling') : t('botStartPolling')),
+      ),
+      // 配对码（有就展示；没有点「刷新」生成）
+      b.pairCode
+        ? h(PinRow, {
+          label: t('botPairLabel'),
+          pin: b.pairCode,
+          hint: `${t('botPairScope')} (${Math.floor(pairLeft / 60)}:${String(pairLeft % 60).padStart(2, '0')})`,
+          t,
+          onRefresh: () => void botRun(POCKET_ENDPOINTS.botPairRefresh)(),
+        })
+        : h('button', {
+          type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-sm',
+          onClick: () => void botRun(POCKET_ENDPOINTS.botPairRefresh)(),
+        }, t('refresh')),
+      h('div', { style: { ...styles.hint, maxWidth: 340 } }, t('botPairScope')),
+      // 已配对聊天
+      (b.chats?.length ?? 0) > 0
+        ? h('div', { style: { width: '100%' } },
+          h('div', { style: { fontWeight: 600, fontSize: 13, marginBottom: 4 } }, `${t('botChatsLabel')} · ${b.chats.length}`),
+          ...b.chats.map((c) => h('div', { key: c.id, className: 'dshp-url-row', style: { width: '100%' } },
+            h('span', { className: 'dshp-url', style: { flex: 1 } }, `${c.title || c.id} · ${String(c.id)}`),
+            h('button', {
+              type: 'button', className: 'dshp-btn dshp-btn-ghost dshp-btn-sm',
+              onClick: () => void botRun(POCKET_ENDPOINTS.botUnlink, { chatId: c.id })(),
+            }, t('botUnlink')))))
+        : h('div', { style: styles.hint }, t('botNoChats')),
+      h('div', { style: { ...styles.warn, marginTop: 4 } }, t('botSecurityHint')),
+    );
+  };
+
   return h('div', { style: styles.card },
     // ── 标题行 ──────────────────────────────────────────────────────
     h('div', { style: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 } },
@@ -473,7 +604,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     // ── 统一连接卡片（LAN / Public 标签页）───────────────────────
     h('div', { className: 'dshp-card', style: { marginTop: 12 } },
       h('div', { className: 'dshp-tabs', role: 'tablist' },
-        [['lan', t('tabLan'), lanDot], ['public', t('tabPublic'), publicDot]].map(([id, label, dot]) =>
+        [['lan', t('tabLan'), lanDot], ['public', t('tabPublic'), publicDot], ['bot', t('tabBot'), botDot]].map(([id, label, dot]) =>
           h('button', {
             key: id,
             type: 'button',
@@ -494,7 +625,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
         role: 'tabpanel',
         'aria-labelledby': `dshp-tab-${activeTab}`,
       },
-        activeTab === 'lan' ? LanContent() : PublicContent(),
+        activeTab === 'lan' ? LanContent() : activeTab === 'bot' ? BotContent() : PublicContent(),
       ),
     ),
 

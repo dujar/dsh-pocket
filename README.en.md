@@ -51,6 +51,7 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 | 🗜️ Transfer compression | Large JSON responses are gzip/brotli'd on the fly (17MB session history → ~1MB); brotli runs at quality 6 — the default q11 takes 40s on 17MB and times the phone out, q6 does it in ~130ms and comes out smaller |
 | 🔁 Tunnel auto-restore | After a DSH restart the previously-running public tunnel comes back automatically |
 | 🧩 Zero-dependency install | One npm package, one settings tab — no core/adapter split, no account, no server |
+| 🤖 Telegram bot | Paste a BotFather token in the settings tab and dispatch work straight from chat — no QR, no web page. Default deny: unpaired chats can't even ask what's running |
 
 ## 🚀 Usage
 
@@ -87,6 +88,25 @@ On the same page click "**Enable anywhere**" → wait for the tunnel (first run 
 
 > Upgrading: `dsh plugin --profile web update dsh-pocket --latest -w` (`--latest` is required across major versions — a `^0.x` range won't auto-jump to 1.x).
 
+### Telegram bot (dispatch work from chat)
+
+Settings → Pocket → the **"Telegram" tab**, three steps:
+
+1. Find **@BotFather** in Telegram, send `/newbot`, pick a name
+2. Copy the token it gives you (looks like `123456789:AA…`)
+3. Paste it into the settings tab and click "**Link bot**" → click "**Start bot**"
+
+Then send **`/start <pairing code>`** to your bot in Telegram (the code is shown in the settings tab; valid 15 min — refresh for a new one; codes die once used). After pairing, plain messages dispatch work to DSH and the final answer comes back when the turn finishes; follow-up context is kept within a topic, `/new` starts a fresh one, `/stop` interrupts.
+
+| Command | Effect |
+|---|---|
+| `/start <code>` | Pair this chat (the only command that works unpaired) |
+| Plain text | Dispatch work; final reply comes back (long replies are split) |
+| `/new` | Next message starts a fresh topic (drops follow-up context) |
+| `/stop` | Interrupt the running task |
+
+Security model matches the QR access: **default deny** — an unpaired chat gets nothing but the pairing hint (it cannot even ask what's running); the token lives in `$DSH_HOME/dsh-pocket/bot.json` (mode 0600) and never leaves your machine. A paired chat can drive your computer like the phone UI (run tasks, edit files) — **pair only your own account**; unlink any time from the "Paired chats" list. The bot uses BotFather long-polling (no public callback or HTTPS certificate needed — works behind NAT), but **follow-up memory lasts for the process lifetime**: after `dsh web` restarts, each chat starts a fresh topic (honest degradation).
+
 ## ⚠️ Security (read first)
 
 - **DSH can execute code on your computer.** Both **LAN and public** access require an **8-digit PIN** (the local browser is exempt; after login a session cookie is set, valid 12 hours).
@@ -97,6 +117,7 @@ On the same page click "**Enable anywhere**" → wait for the tunnel (first run 
 - The LAN PIN can be switched off in settings (it is on by default). With it off, **any device on the same network** can scan and connect — don't do that on public Wi-Fi. The switch is stored in `$DSH_HOME/dsh-pocket/settings.json`, and flipping it invalidates logged-in sessions immediately.
 - The session cookie is a **random id, not the PIN** (HttpOnly + SameSite=Strict; Secure on the tunnel leg) and is never forwarded to upstream DSH.
 - The PIN lives in `$DSH_HOME/dsh-pocket/token` (mode 0600) and is re-rolled by restarting the public tunnel.
+- **Telegram bot**: a paired chat has the same trust level as the phone UI (run tasks, edit files) — default deny, pair only your own account; the bot token stays in `$DSH_HOME/dsh-pocket/bot.json` (mode 0600) and never leaves your machine; unlinking from "Paired chats" takes effect immediately.
 - Note: while the proxy runs, **any web page you browse** can send requests to the proxy (same-origin protection is enforced by the proxy itself, see above) — avoid using DSH for sensitive work on untrusted networks.
 
 ## 💻 DSH Desktop

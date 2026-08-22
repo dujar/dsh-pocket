@@ -397,7 +397,14 @@ var POCKET_ENDPOINTS = Object.freeze({
   lanTokenRefresh: "token.lanRefresh",
   lanAuthSetEnabled: "lanAuth.setEnabled",
   update: "pocket.update",
-  restart: "pocket.restart"
+  restart: "pocket.restart",
+  // Telegram bot 通道（v1.10）：设置页 ⇄ Host 的机器人配置面
+  botStatus: "bot.status",
+  botSetToken: "bot.setToken",
+  botStart: "bot.start",
+  botStop: "bot.stop",
+  botPairRefresh: "bot.pairRefresh",
+  botUnlink: "bot.unlink"
 });
 function compareVersions(a, b) {
   const pa = String(a).replace(/^[vV]/, "").split(".");
@@ -1648,6 +1655,26 @@ var zh2 = {
   /** Tab labels for the unified connection card. */
   tabLan: "\u5C40\u57DF\u7F51",
   tabPublic: "\u516C\u7F51",
+  // Telegram 机器人通道（v1.10）：聊天软件里直接派活
+  tabBot: "Telegram",
+  botIntro: "\u5728 Telegram \u91CC\u76F4\u63A5\u7ED9\u7535\u8111\u4E0A\u7684 DSH \u6D3E\u6D3B\u3001\u770B\u7ED3\u679C\u2014\u2014\u4E0D\u7528\u626B\u7801\u3001\u4E0D\u7528\u5F00\u7F51\u9875\u3002\u5148\u627E @BotFather \u5EFA\u4E2A\u673A\u5668\u4EBA\uFF0C\u628A token \u8D34\u8FDB\u6765\u3002",
+  botHowTitle: "\u4E09\u6B65\u63A5\u597D\uFF1A",
+  botHow1: "\u2460 Telegram \u91CC\u627E @BotFather\uFF0C\u53D1 /newbot\uFF0C\u8D77\u4E2A\u540D\u5B57",
+  botHow2: "\u2461 \u590D\u5236\u5B83\u7ED9\u4F60\u7684 token\uFF08\u5F62\u5982 123456:AA\u2026\uFF09",
+  botHow3: "\u2462 \u8D34\u8FDB\u4E0B\u9762\u7684\u8F93\u5165\u6846\uFF0C\u70B9\u300C\u5173\u8054\u673A\u5668\u4EBA\u300D",
+  botTokenLabel: "BotFather Token",
+  botTokenPlaceholder: "123456789:AA\u2026\uFF08\u53EA\u5B58\u672C\u673A\uFF09",
+  botSaveToken: "\u5173\u8054\u673A\u5668\u4EBA",
+  botOpenBotfather: "\u6253\u5F00 BotFather \u2197",
+  botStartPolling: "\u542F\u52A8\u673A\u5668\u4EBA",
+  botStopPolling: "\u505C\u6B62\u673A\u5668\u4EBA",
+  botPairLabel: "\u{1F91D} \u914D\u5BF9\u7801",
+  botPairScope: "\u914D\u5BF9\u540E\u8FD9\u4E2A\u804A\u5929\u624D\u80FD\u6D3E\u6D3B\uFF08\u9ED8\u8BA4\u62D2\u7EDD\uFF09\u3002\u5728 Telegram \u91CC\u7ED9\u673A\u5668\u4EBA\u53D1 /start <\u914D\u5BF9\u7801>\uFF1B15 \u5206\u949F\u6709\u6548\uFF0C\u70B9\u300C\u5237\u65B0\u300D\u6362\u65B0\uFF0C\u914D\u5BF9\u6210\u529F\u5373\u4F5C\u5E9F\u3002",
+  botChatsLabel: "\u5DF2\u914D\u5BF9\u804A\u5929",
+  botNoChats: "\u8FD8\u6CA1\u6709\u914D\u5BF9\u7684\u804A\u5929\u2014\u2014\u628A\u4E0A\u9762\u7684\u914D\u5BF9\u7801\u53D1\u7ED9\u673A\u5668\u4EBA\u5B8C\u6210\u914D\u5BF9",
+  botUnlink: "\u89E3\u9664",
+  botSecurityHint: "\u26A0\uFE0F \u914D\u5BF9\u540E\u7684\u804A\u5929\u80FD\u50CF\u624B\u673A\u754C\u9762\u4E00\u6837\u64CD\u63A7\u4F60\u7684\u7535\u8111\uFF08\u8DD1\u4EFB\u52A1\u3001\u6539\u6587\u4EF6\uFF09\u2014\u2014\u8BF7\u53EA\u914D\u5BF9\u4F60\u81EA\u5DF1\u7684\u8D26\u53F7\uFF1B\u968F\u65F6\u53EF\u89E3\u9664\u3002",
+  botBridgeMissing: "\u26A0\uFE0F \u8FD9\u4E2A dsh \u7248\u672C\u6CA1\u6709 subagents \u670D\u52A1\u2014\u2014\u673A\u5668\u4EBA\u53EF\u4EE5\u914D\u5BF9\uFF0C\u4F46\u6682\u65F6\u6D3E\u4E0D\u4E86\u6D3B\u3002",
   /** Expandable update pill text (shown when update is available). */
   updateHint: "\u6709\u65B0\u7248\u672C",
   /** 徽标随更新流程换文案：更新中还写「有新版本」等于没反馈。 */
@@ -1711,6 +1738,26 @@ var en2 = {
   subtitle: "Your phone shows this exact screen, live",
   tabLan: "LAN",
   tabPublic: "Public",
+  // Telegram bot channel (v1.10): dispatch work straight from your chat app
+  tabBot: "Telegram",
+  botIntro: "Dispatch work to the DSH on your computer and read results right in Telegram \u2014 no QR, no web page. Create a bot with @BotFather first, then paste its token below.",
+  botHowTitle: "Three steps:",
+  botHow1: "\u2460 Find @BotFather in Telegram, send /newbot, pick a name",
+  botHow2: "\u2461 Copy the token it gives you (looks like 123456:AA\u2026)",
+  botHow3: '\u2462 Paste it below and click "Link bot"',
+  botTokenLabel: "BotFather token",
+  botTokenPlaceholder: "123456789:AA\u2026 (stored locally only)",
+  botSaveToken: "Link bot",
+  botOpenBotfather: "Open BotFather \u2197",
+  botStartPolling: "Start bot",
+  botStopPolling: "Stop bot",
+  botPairLabel: "\u{1F91D} Pairing code",
+  botPairScope: "Only paired chats can dispatch work (default deny). Send /start <code> to the bot; valid 15 min \u2014 refresh for a new one; codes die once used.",
+  botChatsLabel: "Paired chats",
+  botNoChats: "No paired chats yet \u2014 send the code above to the bot to pair",
+  botUnlink: "Unlink",
+  botSecurityHint: "\u26A0\uFE0F Paired chats can drive your computer like the phone UI (run tasks, edit files) \u2014 pair only your own account; unlink any time.",
+  botBridgeMissing: "\u26A0\uFE0F This dsh build lacks the subagents service \u2014 the bot can pair but cannot run tasks yet.",
   updateHint: "Update available",
   pillUpdating: "Updating",
   pillRestart: "Restart to apply",
@@ -1835,6 +1882,9 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const [updateExpanded, setUpdateExpanded] = (0, import_react3.useState)(false);
   const [activeTab, setActiveTab] = (0, import_react3.useState)("lan");
   const [tabPicked, setTabPicked] = (0, import_react3.useState)(false);
+  const [botStatus, setBotStatus] = (0, import_react3.useState)(null);
+  const [botTokenDraft, setBotTokenDraft] = (0, import_react3.useState)("");
+  const [botBusy, setBotBusy] = (0, import_react3.useState)(false);
   (0, import_react3.useEffect)(() => {
     const t2 = setInterval(() => setNow(Date.now()), 1e3);
     return () => clearInterval(t2);
@@ -1868,9 +1918,19 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     } catch {
     }
   };
+  const loadBot = async () => {
+    try {
+      setBotStatus(await call(POCKET_ENDPOINTS.botStatus, {}));
+    } catch {
+    }
+  };
   (0, import_react3.useEffect)(() => {
     load();
-    const t2 = setInterval(load, 3e3);
+    loadBot();
+    const t2 = setInterval(() => {
+      load();
+      loadBot();
+    }, 3e3);
     return () => clearInterval(t2);
   }, []);
   (0, import_react3.useEffect)(() => {
@@ -1973,6 +2033,31 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
     } catch {
     }
   };
+  const botRun = (endpoint, payload) => async () => {
+    if (botBusy) return;
+    setBotBusy(true);
+    try {
+      setBotStatus(await call(endpoint, payload ?? {}));
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBotBusy(false);
+    }
+  };
+  const linkBotToken = async () => {
+    if (botBusy || botTokenDraft.trim() === "") return;
+    setBotBusy(true);
+    try {
+      setBotStatus(await call(POCKET_ENDPOINTS.botSetToken, { token: botTokenDraft.trim() }));
+      setBotTokenDraft("");
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBotBusy(false);
+    }
+  };
   const lanUrl = status?.lanUrl;
   const tunnelUrl = status?.tunnelUrl;
   const tunnelPhase = tunnelState?.phase ?? "idle";
@@ -1981,6 +2066,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
   const tunnelStateStarted = tunnelState?.startedAt ?? null;
   const lanDot = lanUrl ? "on" : "off";
   const publicDot = tunnelUrl ? "on" : busy || tunnelStarting ? "busy" : tunnelPhase === "error" ? "err" : "off";
+  const botDot = botStatus?.error ? "err" : botStatus?.running ? "on" : "off";
   const dotLabel = (s) => s === "on" ? t("stateReady") : s === "busy" ? t("stateStarting") : s === "err" ? t("stateError") : t("stateOff");
   (0, import_react3.useEffect)(() => {
     if (tabPicked) return;
@@ -2115,6 +2201,111 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       }, t("stopTunnel"))
     );
   };
+  const BotContent = () => {
+    const b = botStatus;
+    if (!b?.configured) {
+      return (0, import_react3.createElement)(
+        "div",
+        { style: styles.panelInner },
+        (0, import_react3.createElement)("div", { style: { ...styles.hint, maxWidth: 340 } }, t("botIntro")),
+        (0, import_react3.createElement)(
+          "div",
+          { style: { alignSelf: "flex-start", fontSize: 12, lineHeight: 1.7, color: "var(--dsw-alias-label-secondary,#6b7280)" } },
+          (0, import_react3.createElement)("div", null, t("botHowTitle")),
+          (0, import_react3.createElement)("div", null, t("botHow1")),
+          (0, import_react3.createElement)("div", null, t("botHow2")),
+          (0, import_react3.createElement)("div", null, t("botHow3"))
+        ),
+        (0, import_react3.createElement)(
+          "div",
+          { style: { display: "flex", gap: 6, width: "100%", alignItems: "center" } },
+          (0, import_react3.createElement)("input", {
+            type: "password",
+            value: botTokenDraft,
+            placeholder: t("botTokenPlaceholder"),
+            onChange: (e) => setBotTokenDraft(e.target.value),
+            onKeyDown: (e) => {
+              if (e.key === "Enter") void linkBotToken();
+            },
+            style: {
+              flex: 1,
+              minWidth: 0,
+              height: 32,
+              border: "1px solid var(--dsw-alias-border-l2,#e5e7eb)",
+              borderRadius: 8,
+              padding: "0 10px",
+              fontSize: 12,
+              background: "var(--dsw-alias-bg-layer-1,#fff)",
+              color: "var(--dsw-alias-label-primary,inherit)"
+            },
+            "aria-label": t("botTokenLabel")
+          }),
+          (0, import_react3.createElement)("a", {
+            href: "https://t.me/BotFather",
+            target: "_blank",
+            rel: "noreferrer",
+            className: "dshp-btn dshp-btn-ghost dshp-btn-sm",
+            style: { textDecoration: "none" }
+          }, t("botOpenBotfather")),
+          (0, import_react3.createElement)("button", {
+            type: "button",
+            className: botBusy || botTokenDraft.trim() === "" ? "dshp-btn dshp-btn-primary dshp-btn-loading" : "dshp-btn dshp-btn-primary",
+            onClick: linkBotToken,
+            disabled: botBusy || botTokenDraft.trim() === ""
+          }, botBusy ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null, botBusy ? t("starting") : t("botSaveToken"))
+        )
+      );
+    }
+    const pairLeft = b.pairExpiresAt ? Math.max(0, Math.ceil((b.pairExpiresAt - Date.now()) / 1e3)) : 0;
+    return (0, import_react3.createElement)(
+      "div",
+      { style: styles.panelInner },
+      (0, import_react3.createElement)(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: 8 } },
+        (0, import_react3.createElement)("span", { style: { fontSize: 13, fontWeight: 600 } }, b.username ? "@" + b.username : "Telegram"),
+        b.running ? (0, import_react3.createElement)("span", { className: "dshp-dot dshp-dot--on", title: dotLabel("on") }) : (0, import_react3.createElement)("span", { className: "dshp-dot", title: dotLabel("off") }),
+        b.error ? (0, import_react3.createElement)("span", { style: { color: "var(--dsw-alias-state-error-primary,#dc2626)", fontSize: 12 } }, b.error) : null,
+        (0, import_react3.createElement)("button", {
+          type: "button",
+          className: botBusy ? "dshp-btn dshp-btn-ghost dshp-btn-loading" : "dshp-btn dshp-btn-ghost",
+          style: { marginLeft: "auto" },
+          onClick: b.running ? botRun(POCKET_ENDPOINTS.botStop) : botRun(POCKET_ENDPOINTS.botStart),
+          disabled: botBusy
+        }, botBusy ? (0, import_react3.createElement)("span", { className: "dshp-spinner" }) : null, b.running ? t("botStopPolling") : t("botStartPolling"))
+      ),
+      // 配对码（有就展示；没有点「刷新」生成）
+      b.pairCode ? (0, import_react3.createElement)(PinRow, {
+        label: t("botPairLabel"),
+        pin: b.pairCode,
+        hint: `${t("botPairScope")} (${Math.floor(pairLeft / 60)}:${String(pairLeft % 60).padStart(2, "0")})`,
+        t,
+        onRefresh: () => void botRun(POCKET_ENDPOINTS.botPairRefresh)()
+      }) : (0, import_react3.createElement)("button", {
+        type: "button",
+        className: "dshp-btn dshp-btn-ghost dshp-btn-sm",
+        onClick: () => void botRun(POCKET_ENDPOINTS.botPairRefresh)()
+      }, t("refresh")),
+      (0, import_react3.createElement)("div", { style: { ...styles.hint, maxWidth: 340 } }, t("botPairScope")),
+      // 已配对聊天
+      (b.chats?.length ?? 0) > 0 ? (0, import_react3.createElement)(
+        "div",
+        { style: { width: "100%" } },
+        (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 13, marginBottom: 4 } }, `${t("botChatsLabel")} \xB7 ${b.chats.length}`),
+        ...b.chats.map((c) => (0, import_react3.createElement)(
+          "div",
+          { key: c.id, className: "dshp-url-row", style: { width: "100%" } },
+          (0, import_react3.createElement)("span", { className: "dshp-url", style: { flex: 1 } }, `${c.title || c.id} \xB7 ${String(c.id)}`),
+          (0, import_react3.createElement)("button", {
+            type: "button",
+            className: "dshp-btn dshp-btn-ghost dshp-btn-sm",
+            onClick: () => void botRun(POCKET_ENDPOINTS.botUnlink, { chatId: c.id })()
+          }, t("botUnlink"))
+        ))
+      ) : (0, import_react3.createElement)("div", { style: styles.hint }, t("botNoChats")),
+      (0, import_react3.createElement)("div", { style: { ...styles.warn, marginTop: 4 } }, t("botSecurityHint"))
+    );
+  };
   return (0, import_react3.createElement)(
     "div",
     { style: styles.card },
@@ -2178,7 +2369,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       (0, import_react3.createElement)(
         "div",
         { className: "dshp-tabs", role: "tablist" },
-        [["lan", t("tabLan"), lanDot], ["public", t("tabPublic"), publicDot]].map(([id, label, dot]) => (0, import_react3.createElement)(
+        [["lan", t("tabLan"), lanDot], ["public", t("tabPublic"), publicDot], ["bot", t("tabBot"), botDot]].map(([id, label, dot]) => (0, import_react3.createElement)(
           "button",
           {
             key: id,
@@ -2206,7 +2397,7 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
           role: "tabpanel",
           "aria-labelledby": `dshp-tab-${activeTab}`
         },
-        activeTab === "lan" ? LanContent() : PublicContent()
+        activeTab === "lan" ? LanContent() : activeTab === "bot" ? BotContent() : PublicContent()
       )
     ),
     error ? (0, import_react3.createElement)("div", { style: { color: "var(--dsw-alias-state-error-primary,#dc2626)", fontSize: 12, marginTop: 8 } }, `\u274C ${error}`) : null,

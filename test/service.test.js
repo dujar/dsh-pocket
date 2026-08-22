@@ -392,6 +392,55 @@ test('lib/index.js 模块可加载，apply 可调用（防模块级 ReferenceErr
   assert.ok(true, 'apply 正常路径不抛错');
 });
 
+test('apply 生产调用（internals 不带 home）必须把 $DSH_HOME 传给 service（防孤儿 cloudflared 回归）', async () => {
+  // 回归：index.js 曾写死 `home: internals.home`。internals 只是测试注入口，生产的
+  // apply(ctx, config) 调用不带它 → home 恒为 undefined → service 里 tunnelPidPath /
+  // autoStatePath 双双为 null：PID 文件不写、restoreTunnelIfNeeded 首行就 return，
+  // issue #11 的孤儿清理成了死代码，重开公网就会多留一条 cloudflared。
+  // 现有的隧道用例全都显式传 home，跑不到这条线，所以必须从 apply 这一层验。
+  const fsp = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const mod = await import('../lib/index.js');
+
+  const home = await fsp.mkdtemp(path.join(os.tmpdir(), 'dshp-applyhome-'));
+  // 预置「上次隧道开着」标记：只有 home 真的传到位，restoreTunnelIfNeeded 才读得到它
+  await fsp.mkdir(path.join(home, 'dsh-pocket'), { recursive: true });
+  await fsp.writeFile(path.join(home, 'dsh-pocket', 'tunnel-auto.json'), JSON.stringify({ at: Date.now() }), 'utf8');
+
+  const prevHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  try {
+    let seenHome;
+    const ctx = {
+      logger: () => ({ error() {}, info() {}, warn() {} }),
+      webServer: { port: 3080 },
+      on: () => () => {},
+      effect: () => {},
+    };
+    mod.apply(ctx, {}, {
+      ...stubInternals(),
+      startTunnel: async (opts) => {
+        seenHome = opts.home;
+        return { url: 'https://applyhome.trycloudflare.com', kill: () => {} };
+      },
+      runUpdate: { currentVersion: () => '1.0.20', loadedVersion: () => '1.0.20', perform: async () => ({ ok: true }) },
+      restart: () => ({ helperPid: 1, logOut: '', logErr: '' }),
+      restartNotice: async () => null,
+    });
+
+    // apply 里 startProxy().then(restoreTunnelIfNeeded) 是 fire-and-forget，轮询等它跑完
+    for (let i = 0; i < 100 && seenHome === undefined; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(seenHome, home, 'apply 必须把 $DSH_HOME 传下去，否则孤儿 cloudflared 清理永不生效');
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
+    await fsp.rm(home, { recursive: true, force: true });
+  }
+});
+
 test('compareVersions：语义化版本比较', async () => {
   const { compareVersions } = await import('../client/api.js');
   assert.ok(compareVersions('1.0.5', '1.0.4') > 0);

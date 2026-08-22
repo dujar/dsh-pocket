@@ -10,6 +10,13 @@ export const POCKET_ENDPOINTS = Object.freeze({
   lanAuthSetEnabled: 'lanAuth.setEnabled',
   update: 'pocket.update',
   restart: 'pocket.restart',
+  // Telegram bot 通道（v1.10）：设置页 ⇄ Host 的机器人配置面
+  botStatus: 'bot.status',
+  botSetToken: 'bot.setToken',
+  botStart: 'bot.start',
+  botStop: 'bot.stop',
+  botPairRefresh: 'bot.pairRefresh',
+  botUnlink: 'bot.unlink',
 });
 
 /** 语义化版本比较：a > b 返回正数，相等 0，a < b 负数（数字段 + 预发布后缀）。 */
@@ -58,5 +65,22 @@ export function redactStatus(s) {
     tunnelQr: s?.tunnelQr ?? null,
     tunnelState: s?.tunnelState ?? { phase: 'idle' },
     dshPort: s?.dshPort ?? null,
+  };
+}
+
+/**
+ * 浏览器可见的 Telegram 机器人字段。token **永不出主机**——这里只回
+ * 配置态、运行态、机器人用户名、配对码与已配对聊天列表。
+ */
+export function redactBot(b) {
+  return {
+    configured: b?.configured === true,
+    running: b?.running === true,
+    phase: b?.phase ?? 'stopped',
+    error: b?.error ?? null,
+    username: b?.username ?? null,
+    chats: Array.isArray(b?.chats) ? b.chats : [],
+    pairCode: typeof b?.pairCode === 'string' ? b.pairCode : null,
+    pairExpiresAt: Number.isFinite(b?.pairExpiresAt) ? b.pairExpiresAt : null,
   };
 }
