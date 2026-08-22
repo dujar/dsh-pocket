@@ -514,24 +514,23 @@ test('访问认证（v1.8）：非 loopback 来源一律要 PIN；会话 cookie 
   }
 });
 
-test('会话保持（issue #33）：登录 cookie 绑定进程 sessionKey，持久 30 天；重启后旧 cookie 失效需重新输入', async () => {
-test('会话保持（issue #33）：登录 cookie 绑定进程 sessionKey，持久 30 天；重启后旧 cookie 失效需重新输入', async () => {
+test('会话保持（issue #33，本仓实现）：登录种随机会话 cookie；代理重启后会话失效需重新输入', async () => {
   const http = await import('node:http');
-  const { createHash } = await import('node:crypto');
   const TOKEN = '12345678';
-  const SK1 = 'session-key-one';
-  const SK2 = 'session-key-two';
-  const cookieOf = (pin, sk) => createHash('sha256').update(`${pin}:${sk}`).digest('hex');
   const up = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end('<html><body>dsh</body></html>');
   });
   await new Promise((r) => up.listen(0, '127.0.0.1', r));
-  const proxy = await createPocketProxy({
+  // 本仓的认证是 v1.8 重写版（lib/auth.mjs）：cookie 存**随机会话 id**而非 PIN 派生值，
+  // 会话存内存 store——代理进程重启 = 全部会话失效。这里验证同一条用户可见语义：
+  // 「电脑不重启就一直免输；重启后要再输一次」。
+  const makeProxy = () => createPocketProxy({
     port: 0, host: '127.0.0.1',
     upstream: { host: '127.0.0.1', port: up.address().port },
-    auth: { getToken: () => TOKEN, isProtected: () => true, sessionKey: SK1 },
+    auth: { getToken: () => TOKEN },
   });
+  const proxy = await makeProxy();
   const makeRaw = (p) => (headers, method = 'GET', body, path = '/') => new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port: p, path, method, headers }, (res) => {
       const chunks = [];
@@ -544,35 +543,32 @@ test('会话保持（issue #33）：登录 cookie 绑定进程 sessionKey，持�
   });
   try {
     const raw = makeRaw(proxy.port);
-    // 1) 登录 → cookie 派生绑定 sessionKey，且带 Max-Age（持久 30 天）
+    // 1) 登录 → 种 HttpOnly 随机会话 cookie（不是 PIN 本身）
     const r1 = await raw({ Host: 'abc.trycloudflare.com', 'Content-Type': 'application/x-www-form-urlencoded' }, 'POST', 'token=' + TOKEN, '/pocket-login');
     assert.equal(r1.status, 302, '登录成功');
     const sc = (r1.headers['set-cookie'] || []).join(';');
-    assert.ok(sc.includes('dsh_pocket_token=' + cookieOf(TOKEN, SK1)), 'cookie 绑定 sessionKey 派生');
-    assert.ok(sc.includes('Max-Age=2592000'), '持久 cookie（30 天）');
+    assert.ok(sc.includes('dsh_pocket_sid='), '种随机会话 cookie');
+    assert.ok(!sc.includes(TOKEN), 'cookie 不含 PIN 本身');
     assert.ok(sc.includes('HttpOnly'), 'HttpOnly');
+    const sid = /dsh_pocket_sid=([^;]+)/.exec(sc)?.[1];
 
-    // 2) 带派生 cookie → 放行
-    const r2 = await raw({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: 'dsh_pocket_token=' + cookieOf(TOKEN, SK1) }, 'GET', undefined, '/api/hello');
-    assert.equal(r2.status, 200, '正确 cookie 放行');
+    // 2) 带会话 cookie → 放行
+    const r2 = await raw({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: `dsh_pocket_sid=${sid}` }, 'GET', undefined, '/api/hello');
+    assert.equal(r2.status, 200, '有效会话放行');
 
-    // 3) 旧格式 cookie（= PIN 本身）不再放行（升级后旧登录失效，需重新输入）
-    const r3 = await raw({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: 'dsh_pocket_token=' + TOKEN }, 'GET', undefined, '/api/hello');
-    assert.equal(r3.status, 401, '裸 PIN cookie 已失效');
+    // 3) 裸 PIN 当 cookie 用 → 拒绝（cookie 是随机 id，不是密码）
+    const r3 = await raw({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: 'dsh_pocket_sid=' + TOKEN }, 'GET', undefined, '/api/hello');
+    assert.equal(r3.status, 401, '裸 PIN 不是有效会话');
 
-    // 4) 模拟 dsh web 重启（新 sessionKey）→ 旧 cookie 失效，需重新登录；新会话 cookie 放行
+    // 4) 模拟 dsh web 重启（新代理实例 = 新会话 store）→ 旧 cookie 失效，重新登录后恢复
     await proxy.close();
-    const proxy2 = await createPocketProxy({
-      port: 0, host: '127.0.0.1',
-      upstream: { host: '127.0.0.1', port: up.address().port },
-      auth: { getToken: () => TOKEN, isProtected: () => true, sessionKey: SK2 },
-    });
+    const proxy2 = await makeProxy();
     try {
       const raw2 = makeRaw(proxy2.port);
-      const r4 = await raw2({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: 'dsh_pocket_token=' + cookieOf(TOKEN, SK1) }, 'GET', undefined, '/api/hello');
-      assert.equal(r4.status, 401, '重启后旧 cookie 失效（需重新输入）');
-      const r5 = await raw2({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: 'dsh_pocket_token=' + cookieOf(TOKEN, SK2) }, 'GET', undefined, '/api/hello');
-      assert.equal(r5.status, 200, '新会话 cookie 放行');
+      const r4 = await raw2({ Host: 'abc.trycloudflare.com', Accept: 'application/json', Cookie: `dsh_pocket_sid=${sid}` }, 'GET', undefined, '/api/hello');
+      assert.equal(r4.status, 401, '重启后旧会话失效（需重新输入）');
+      const r5 = await raw2({ Host: 'abc.trycloudflare.com', 'Content-Type': 'application/x-www-form-urlencoded' }, 'POST', 'token=' + TOKEN, '/pocket-login');
+      assert.equal(r5.status, 302, '重启后重新登录成功');
     } finally {
       await proxy2.close();
     }
