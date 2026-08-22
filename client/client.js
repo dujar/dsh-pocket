@@ -558,7 +558,7 @@ function MobileNavOverlay({ toggleSidebar, t }) {
     document.addEventListener("click", onDrawerClick, true);
     return () => document.removeEventListener("click", onDrawerClick, true);
   }, [mobile, open, toggleSidebar]);
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     if (!mobile || !open) return;
     const onOutsideClick = (event) => {
       if (document.querySelector('[aria-modal="true"]') !== null) return;
@@ -1734,6 +1734,11 @@ var zh2 = {
   pinSave: "\u4FDD\u5B58",
   pinCancel: "\u53D6\u6D88",
   pinScopeCustom: "\u5DF2\u8BBE\u4E3A\u56FA\u5B9A\u5BC6\u7801\uFF1A\u4E0D\u518D\u81EA\u52A8\u6362\u65B0\uFF1B\u70B9\u300C\u5237\u65B0\u300D\u53EF\u6362\u56DE\u968F\u673A\u503C",
+  /** 安全免责声明（issue #31，port 自上游 e26d5f2）：开启公网前必须勾选。 */
+  disclaimerTitle: "\u26A0\uFE0F \u5B89\u5168\u514D\u8D23\u58F0\u660E",
+  disclaimerBody: "\u5F00\u542F\u516C\u7F51 = \u628A\u672C\u673A DSH\uFF08\u80FD\u6267\u884C\u4EE3\u7801\uFF09\u66B4\u9732\u5230\u4E92\u8054\u7F51\u3002\u4EFB\u4F55\u4EBA\u62FF\u5230\u516C\u7F51\u94FE\u63A5\u548C\u5BC6\u7801\uFF0C\u90FD\u80FD\u8BBF\u95EE\u751A\u81F3\u64CD\u4F5C\u4F60\u7684\u7535\u8111\u3002\u8BF7\u786E\u8BA4\uFF1A\u2460 \u4F7F\u7528\u81EA\u5B9A\u4E49\u5F3A\u5BC6\u7801\u6216\u59A5\u5584\u4FDD\u7BA1\u81EA\u52A8\u5BC6\u7801\uFF1B\u2461 \u7528\u5B8C\u7ACB\u5373\u300C\u5173\u95ED\u516C\u7F51\u300D\uFF1B\u2462 \u516C\u53F8/\u6D89\u5BC6\u7F51\u7EDC\u8BF7\u5148\u786E\u8BA4\u5408\u89C4\u3002",
+  disclaimerAgree: "\u6211\u5DF2\u77E5\u60C5\uFF0C\u540C\u610F\u5F00\u542F",
+  disclaimerHint: "\u8BF7\u52FE\u9009\u300C\u6211\u5DF2\u77E5\u60C5\u300D\u540E\u518D\u5F00\u542F\u516C\u7F51",
   copy: "\u590D\u5236",
   copied: "\u5DF2\u590D\u5236",
   lanHint: "\u624B\u673A\u8FDE\u540C\u4E00 WiFi \u540E\u626B\u7801\u6253\u5F00\uFF0C\u6309\u63D0\u793A\u8F93\u5165\u4E0A\u9762\u7684\u8BBF\u95EE\u5BC6\u7801",
@@ -1818,6 +1823,10 @@ var en2 = {
   pinSave: "Save",
   pinCancel: "Cancel",
   pinScopeCustom: "Fixed PIN set \u2014 never auto-rotated; hit Refresh to go back to a random one",
+  disclaimerTitle: "\u26A0\uFE0F Security disclaimer",
+  disclaimerBody: "Enabling public access exposes this computer\u2019s DSH (which can execute code) to the internet. Anyone with the public link and PIN can reach \u2014 and operate \u2014 your computer. Please confirm: \u2460 use a strong custom PIN or keep the auto-generated one safe; \u2461 turn public access OFF as soon as you\u2019re done; \u2462 on a corporate/classified network, confirm compliance first.",
+  disclaimerAgree: "I understand and agree",
+  disclaimerHint: 'Check "I understand" before enabling public access',
   copy: "Copy",
   copied: "Copied",
   lanHint: "Scan from a phone on the same Wi-Fi, then enter the PIN above",
@@ -2040,8 +2049,8 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       setUpdateInfo((u) => ({ ...u, updating: false, result: "fail", output: err.message }));
     }
   };
-  const [disclaimerOpen, setDisclaimerOpen] = (0, import_react2.useState)(false);
-  const [disclaimerChecked, setDisclaimerChecked] = (0, import_react2.useState)(false);
+  const [disclaimerOpen, setDisclaimerOpen] = (0, import_react3.useState)(false);
+  const [disclaimerChecked, setDisclaimerChecked] = (0, import_react3.useState)(false);
   const doStartTunnel = async () => {
     setBusy(true);
     setError(null);
@@ -2499,6 +2508,35 @@ function PocketSettingsTab({ rpcCall, t, locale }) {
       )
     ),
     error ? (0, import_react3.createElement)("div", { style: { color: "var(--dsw-alias-state-error-primary,#dc2626)", fontSize: 12, marginTop: 8 } }, `\u274C ${error}`) : null,
+    // 安全免责声明弹框（issue #31）：每次开启公网访问前确认
+    disclaimerOpen ? (0, import_react3.createElement)(
+      "div",
+      { style: { position: "fixed", inset: 0, zIndex: 1e4, background: "rgba(0,0,0,.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 } },
+      (0, import_react3.createElement)(
+        "div",
+        { style: { background: "var(--dsw-alias-bg-layer-1,#fff)", borderRadius: 12, maxWidth: 420, width: "100%", padding: "20px 22px", boxShadow: "0 8px 32px rgba(0,0,0,.18)" } },
+        (0, import_react3.createElement)("div", { style: { fontWeight: 600, fontSize: 15, color: "var(--dsw-alias-state-warn-primary,#b45309)", marginBottom: 10 } }, t("disclaimerTitle")),
+        (0, import_react3.createElement)("div", { style: { fontSize: 13, lineHeight: 1.7, color: "var(--dsw-alias-label-primary,inherit)" } }, t("disclaimerBody")),
+        (0, import_react3.createElement)(
+          "label",
+          { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 14, fontSize: 13, cursor: "pointer" } },
+          (0, import_react3.createElement)("input", { type: "checkbox", checked: disclaimerChecked, onChange: (e) => setDisclaimerChecked(e.target.checked), style: { width: 16, height: 16 } }),
+          t("disclaimerAgree")
+        ),
+        (0, import_react3.createElement)(
+          "div",
+          { style: { display: "flex", gap: 8, marginTop: 16 } },
+          (0, import_react3.createElement)("button", { className: "dshp-btn dshp-btn-ghost", style: { flex: 1 }, onClick: () => setDisclaimerOpen(false) }, t("pinCancel")),
+          (0, import_react3.createElement)("button", {
+            className: "dshp-btn dshp-btn-primary",
+            style: { flex: 1, opacity: disclaimerChecked ? 1 : 0.5 },
+            disabled: !disclaimerChecked,
+            onClick: confirmDisclaimer
+          }, t("disclaimerAgree"))
+        ),
+        !disclaimerChecked ? (0, import_react3.createElement)("div", { style: { marginTop: 8, fontSize: 12, color: "var(--dsw-alias-state-error-primary,#dc2626)" } }, t("disclaimerHint")) : null
+      )
+    ) : null,
     // 页面最底部：反馈入口
     (0, import_react3.createElement)(
       "div",
