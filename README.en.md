@@ -85,7 +85,7 @@ Settings → **Pocket** → scan the "📶 LAN" QR code → enter the **8-digit 
 
 ### Public (from anywhere)
 
-On the same page click "**Enable anywhere**" → wait for the tunnel (first run downloads cloudflared; macOS/Linux use the Tsinghua mirror, seconds) → scan the "🌐 Public" QR code → the phone opens the link and **enters the 8-digit PIN** (shown in the settings page's public section; **rotated on every tunnel start by default**, or **Customize** it to a fixed PIN that is never rotated) → works from outside (4G / office network).
+On the same page click "**Enable anywhere**" → **a security disclaimer pops up every time — check "I understand and agree" to proceed** (on a corporate/classified network, confirm compliance first) → wait for the tunnel (first run downloads cloudflared; macOS/Linux use the Tsinghua mirror, seconds) → scan the "🌐 Public" QR code → the phone opens the link and **enters the 8-digit PIN** (shown in the settings page's public section; **rotated on every tunnel start by default**, or **Customize** it to a fixed PIN that is never rotated) → works from outside (4G / office network).
 
 > Upgrading: `dsh plugin --profile web update dsh-pocket --latest -w` (`--latest` is required across major versions — a `^0.x` range won't auto-jump to 1.x).
 
@@ -111,6 +111,7 @@ Security model matches the QR access: **default deny** — an unpaired chat gets
 ## ⚠️ Security (read first)
 
 - **DSH can execute code on your computer.** Both **LAN and public** access require an **8-digit PIN** (the local browser is exempt; after login a session cookie is set, valid 12 hours).
+- **Read and accept the security disclaimer before enabling public access** (the dialog shows on every enable; the server enforces it, so it can't be bypassed): public = exposing a code-executing DSH to the internet — use a strong PIN, turn it off when done, never on classified networks.
 - Brute-force protection: **consecutive failures from one IP back off exponentially, then lock out for 15 minutes**.
 - **DNS rebinding protection**: the proxy validates the `Host` header and only allows local addresses / `localhost` / `*.trycloudflare.com` (plus domains listed in `DSH_POCKET_ALLOWED_HOSTS`) — arbitrary web pages cannot obtain same-origin reads through the proxy.
 - cloudflared downloads are **verified byte-for-byte against the official SHA-256** before execution; third-party mirrors act only as CDNs.
