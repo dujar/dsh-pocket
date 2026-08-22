@@ -47,7 +47,7 @@ What it looks like — the phone shows the exact same UI as your computer, live:
 | 🔑 Custom PINs | Both the public and LAN PINs can be **set to your own fixed 8-digit number** in Settings — custom public PINs are never auto-rotated (issue #33) |
 | 🌍 i18n | The whole UI **and the terminal logs** follow DSH's global language selection (Settings → Language, 中文 / English) — including the PIN page on the phone; with no explicit selection the UI follows the browser and logs follow the system locale |
 | 🛡️ Verified downloads | cloudflared binaries are byte-checked against GitHub's official SHA-256; mirrors are just transports |
-| ⚡ Real-time sync | Streaming output passes through WebSocket untouched — what the computer renders, the phone renders live; fully interactive both ways |
+| ⚡ Real-time sync | Streaming output passes through WebSocket untouched — what the computer renders, the phone renders live; fully interactive both ways; built-in WS heartbeat keep-alive (defeats silent NAT/battery link drops with auto-reconnect) |
 | 📱 Mobile-adaptive layout | Narrow screens get a drawer layout automatically (ported from dsh-web-mobile, MIT): sidebar drawer, full-width conversation, safe-area insets, touch optimizations |
 | 🗜️ Transfer compression | Large JSON responses are gzip/brotli'd on the fly (17MB session history → ~1MB); brotli runs at quality 6 — the default q11 takes 40s on 17MB and times the phone out, q6 does it in ~130ms and comes out smaller |
 | 🔁 Tunnel auto-restore | After a DSH restart the previously-running public tunnel comes back automatically |
