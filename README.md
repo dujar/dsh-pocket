@@ -186,7 +186,12 @@ npx @deepseek-ai/dsh web
 | `lib/service.mjs` | 服务：代理生命周期（端口自适应）、公网隧道（自动恢复）、状态快照（含二维码） |
 | `lib/proxy.mjs` | 改头反向代理：Host/Origin → loopback，HTTP + WebSocket 透传 + polyfill 注入 + gzip/brotli 压缩 + 公网访问令牌认证 |
 | `lib/tunnel.mjs` | cloudflared：多镜像源下载（清华优先）/自适应多线程/启动/解析公网 URL（HTTP/2） |
-| `lib/web-rpc.js` | loopback RPC：`status` / `tunnel.start` / `tunnel.stop` / `token.lanRefresh` / `lanAuth.setEnabled` / `version` / `update` / `restart` |
+| `lib/auth.mjs` | 访问认证：PIN 生成/存储、会话 cookie（12 小时）、同 IP 暴力破解指数退避锁定、Host 白名单（DNS rebinding 防护） |
+| `lib/bot.mjs` | Telegram 机器人通道：长轮询传输与生命周期、配对码、命令路由 |
+| `lib/bot-bridge.mjs` | DSH 桥：把一条聊天文本跑成一轮回复（上下文续聊、`/new`、`/stop`） |
+| `lib/locale.mjs` | 服务端文案语言：跟随 DSH 全局语言选择（设置 → 语言） |
+| `lib/restart.js` | 自重启：detached 交接重新拉起 `dsh web`，让更新后的代码生效 |
+| `lib/web-rpc.js` | loopback RPC：`pocket.status` / `tunnel.start` / `tunnel.stop`（需先勾选安全免责声明）/ `token.lanRefresh` / `lanAuth.setEnabled` / `pin.setCustom` / `bot.status·setToken·start·stop·pairRefresh·unlink` / `pocket.version` / `pocket.update` / `pocket.restart` |
 | `client/` | 设置页「手机访问」+ 移动端适配（dsh-web-mobile 移植） |
 | `bin/dsh-pocket.mjs` | CLI：局域网/公网模式，打印 URL + 二维码 |
 
@@ -195,7 +200,7 @@ npx @deepseek-ai/dsh web
 ```sh
 npm install
 node client/build.mjs   # 改 client/ 后重新打包
-npm test                # 代理 / 认证 / 压缩 / 隧道 / 服务 / RPC / 设置（68 测试）
+npm test                # 代理 / 认证 / 压缩 / 隧道 / 服务 / RPC / 设置 / 机器人（98 测试）
 ```
 
 ## 🤝 致谢

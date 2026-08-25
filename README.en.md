@@ -185,7 +185,12 @@ Such tools take over all traffic and often cut cloudflared's tunnel-edge connect
 | `lib/service.mjs` | Service: proxy lifecycle (port auto-fallback), public tunnel (auto-restore), status snapshot (with QR data URLs) |
 | `lib/proxy.mjs` | Header-rewriting reverse proxy: Host/Origin → loopback, HTTP + WebSocket passthrough + polyfill injection + gzip/brotli compression + public-access PIN auth |
 | `lib/tunnel.mjs` | cloudflared: multi-mirror download (Tsinghua first) / adaptive parallel / start / parse public URL (HTTP/2) |
-| `lib/web-rpc.js` | Loopback RPC: `status` / `tunnel.start` / `tunnel.stop` / `token.lanRefresh` / `lanAuth.setEnabled` / `version` / `update` / `restart` |
+| `lib/auth.mjs` | Access auth: PIN generation/storage, session cookies (12 h), per-IP brute-force lockout with exponential backoff, Host allowlist (DNS-rebinding protection) |
+| `lib/bot.mjs` | Telegram bot channel: long-polling transport + lifecycle, pairing codes, command routing |
+| `lib/bot-bridge.mjs` | The DSH bridge: turns one chat message into a reply round (follow-up context, `/new`, `/stop`) |
+| `lib/locale.mjs` | Server-side copy language: follows DSH's global language choice (Settings → Language) |
+| `lib/restart.js` | Self-restart: detached handoff that re-execs `dsh web` so updated plugin code takes effect |
+| `lib/web-rpc.js` | Loopback RPC: `pocket.status` / `tunnel.start` / `tunnel.stop` (requires the security disclaimer) / `token.lanRefresh` / `lanAuth.setEnabled` / `pin.setCustom` / `bot.status`·`setToken`·`start`·`stop`·`pairRefresh`·`unlink` / `pocket.version` / `pocket.update` / `pocket.restart` |
 | `client/` | "Phone access" settings tab + mobile adaptation (dsh-web-mobile port) |
 | `bin/dsh-pocket.mjs` | CLI: LAN/public modes, prints URL + QR |
 
@@ -194,7 +199,7 @@ Such tools take over all traffic and often cut cloudflared's tunnel-edge connect
 ```sh
 npm install
 node client/build.mjs   # rebuild after editing client/
-npm test                # proxy / auth / compression / tunnel / service / RPC / settings (68 tests)
+npm test                # proxy / auth / compression / tunnel / service / RPC / settings / bot (98 tests)
 ```
 
 ## 🤝 Credits
